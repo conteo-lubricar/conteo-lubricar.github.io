@@ -204,7 +204,7 @@ tr.nfrow td{background:var(--bad-soft)}
 (function(){
 'use strict';
 /* MODO PRUEBAS: mientras diseñamos la app, true muestra el botón de stock de ejemplo. Antes de entregarla, cambiar a false. */
-var MODO_PRUEBAS=false;
+var MODO_PRUEBAS=true;
 var KEY='lubricar-conteo-v2';
 var STORES=[
  {id:'coquimbo-matriz',name:'Coquimbo Matriz',sub:'Barrio Industrial, Gerónimo Méndez 1700'},
@@ -629,7 +629,7 @@ function contarShell(){
   '<div class="card" style="padding:12px 14px"><b style="font:700 14px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Filtros de búsqueda de productos</b><p class="muted" style="margin:2px 0 8px">Estos filtros cambian qué productos ves, no modifican ningún dato.</p><div class="tools" style="margin:0"><label class="fl wide"><span>Buscar por SKU o nombre</span><input type="search" id="q" placeholder="Escribe el SKU o parte del nombre" autocomplete="off" value="'+esc(U.q)+'"></label>'+
   '<label class="fl wide"><span>Filtrar por línea de producto</span><select id="fl">'+opt+'</select></label><label class="fl"><span>Filtrar por estado</span><select id="fe">'+so('pend','Pendientes',U.estado)+so('hecho','Contados',U.estado)+so('todos','Todos',U.estado)+'</select></label>'+
   '<label class="fl"><span>Filtrar por stock</span><select id="fs">'+so('all','Todos los productos',U.scope)+so('stock','Solo con stock en el sistema',U.scope)+'</select></label><label class="fl"><span>Ordenar por</span><select id="fo">'+so('linea','Línea de producto',U.orden)+so('nombre','Nombre',U.orden)+so('ubic','Ubicación en la bodega',U.orden)+'</select></label></div></div>'+
-  ''+(MODO_PRUEBAS?'<div class="card" style="border-style:dashed;padding:12px 14px"><b>Solo pruebas</b><p class="muted" style="margin:2px 0 8px">Rellena el conteo con casos variados, ya sea dejando productos sin encontrar en la bodega o contando todo, o borra todos los conteos de este inventario.</p><div class="seg"><button data-a="demofill" data-m="faltan" aria-pressed="false" style="border-color:var(--bad);color:var(--bad)">Conteo con productos no encontrados</button><button data-a="demofill" data-m="completo" aria-pressed="true">Conteo completo</button><button data-a="democlear" aria-pressed="false">Borrar todos los conteos</button></div></div>':'')+'<p class="muted" style="margin:0 0 8px">El stock del sistema no se muestra mientras cuentas. Las diferencias se ven en tiempo real en la pestaña Variaciones.</p><div id="list"></div>'+
+  ''+(MODO_PRUEBAS?'<div class="card" style="border-style:dashed;padding:12px 14px"><b>Simulación</b><p class="muted" style="margin:2px 0 8px">Rellena el conteo con unos 750 productos, cercano al stock del sistema, con diferencias variadas. También puedes borrar todos los conteos de este inventario.</p><div class="seg"><button data-a="demofill" data-m="faltan" aria-pressed="true">Relleno rápido de conteo</button><button data-a="democlear" aria-pressed="false">Borrar todos los conteos</button></div></div>':'')+'<p class="muted" style="margin:0 0 8px">El stock del sistema no se muestra mientras cuentas. Las diferencias se ven en tiempo real en la pestaña Variaciones.</p><div id="list"></div>'+
   '<div class="card" style="padding:12px 14px"><b>¿Encontraste un producto que no está en la lista?</b><p class="muted" style="margin:2px 0 8px">Si hay un producto en la bodega que nadie ingresó al ERP, agrégalo aquí con sus datos y su cantidad.'+(addedCount(i)?' Agregados a mano en este conteo: <b>'+addedCount(i)+'</b>.':'')+'</p><button class="btn pri" data-a="addp">+ Agregar producto</button></div>';
 }
 function filtered(){
@@ -667,11 +667,11 @@ function renderList(){
 }
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function fillDemo(mode){
-  var i=inv(),M=meta(),r=rng(7),now=Date.now(),miss=mode==='completo'?0:0.07;
+  var i=inv(),M=meta(),r=rng(7),now=Date.now(),miss=mode==='completo'?0:0.03;
   i.counts={};i.locs={};
   M.forEach(function(m){
     var q=m.q,u=r(),c;
-    if(q<=0){if(mode!=='completo'&&u>0.03)return;c=q<0?Math.abs(q):(r()<0.015?1+Math.floor(r()*5):0)}
+    if(q<=0){if(mode!=='completo'&&u>0.02)return;c=q<0?Math.abs(q):(r()<0.015?1+Math.floor(r()*5):0)}
     else if(u<miss)return;
     else if(u<0.50)c=q;
     else if(u<0.62)c=Math.max(0,q-1-Math.floor(r()*3));
@@ -880,7 +880,7 @@ document.addEventListener('click',function(e){
   else if(a==='inc'||a==='dec'){var inp=$('[data-f=q]',card),v=parseInt(inp.value,10)||0;inp.value=Math.max(0,v+(a==='inc'?1:-1))}
   else if(a==='ok')confirmCount(card);
   else if(a==='clr'){var k=+card.getAttribute('data-i');delete inv().counts[k];save();if(U.estado==='hecho'){renderTabs()}else{card.outerHTML=cardHTML(meta()[k]);renderTabsOnly()}}
-  else if(a==='demofill'){var dm=t.getAttribute('data-m');confirmBox(dm==='completo'?'Rellenar con un conteo completo':'Rellenar con productos no encontrados','Esto reemplaza los conteos actuales de este inventario por datos de ejemplo: productos que coinciden, con faltantes y sobrantes pequeños y grandes'+(dm==='completo'?', y todos los productos con stock contados.':', y cerca de un 12% de los productos con stock sin encontrar en la bodega.'),'Rellenar',function(){fillDemo(dm);renderTabs();toast(dm==='completo'?'Conteo completo cargado':'Conteo con productos no encontrados cargado')})}
+  else if(a==='demofill'){var dm=t.getAttribute('data-m');confirmBox('Relleno rápido de conteo','Esto reemplaza los conteos actuales de este inventario por datos de ejemplo, con unos 750 productos contados: algunos coinciden y otros tienen faltantes o sobrantes.','Rellenar',function(){fillDemo(dm);renderTabs();toast('Conteo de simulación cargado')})}
   else if(a==='democlear'){confirmBox('Borrar todos los conteos','Se borran todos los conteos y ubicaciones de este inventario.','Borrar',function(){var i5=inv();i5.counts={};i5.locs={};i5.status='open';i5.finishedAt=null;save();renderTabs()},'bad')}
   else if(a==='addp')addProductModal();
   else if(a==='delp'){var kk=+card.getAttribute('data-i');confirmBox('Quitar producto','Se quita este producto agregado a mano y su conteo. No se puede deshacer.','Quitar',function(){removeAdded(kk);renderTabs()},'bad')}
