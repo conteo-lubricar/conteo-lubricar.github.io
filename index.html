@@ -13,6 +13,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <script src="vendor/xlsx.bundle.js"></script>
 <script src="vendor/jszip.min.js"></script>
+<script src="auth.js"></script>
 <style>
 /* Colores tomados de lubricar.cl: azul marino #16283c, naranja #e8781e, naranja oscuro #c05a08, crema #f7f5f1. Números en condensada. Una columna, pensada para celular. */
 :root{
@@ -920,7 +921,36 @@ document.addEventListener('change',function(e){
 document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target.getAttribute&&e.target.getAttribute('data-f')==='q'){e.preventDefault();confirmCount(e.target.closest('.pc'))}
 });
-render();
+
+/* Acceso: solo entran las cuentas de Google autorizadas (se guardan como huella SHA-256, no como texto). */
+var OK_HASH=['a4e724ab18ddc03247b8af2e9196971440442d063ab9a11aa77350fc5baa87a9','4bdccf1a26ed039bf52495d321dc8d4fa1f3a0879ba168bf33e242947fd5ca4e'];
+function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
+function gateScreen(msg,btn){
+  var a=document.getElementById('app');
+  a.innerHTML='<div class="head"><h1>Conteo de inventario</h1><p class="sub">Para entrar, inicia sesi\u00f3n con una cuenta autorizada.</p></div>'
+    +(msg?'<p class="sub" style="color:var(--bad)">'+msg+'</p>':'')
+    +(btn?'<button class="btn pri" id="gin">Iniciar sesi\u00f3n con Google</button> ':'')
+    ;
+  var b=document.getElementById('gin');
+  if(b)b.onclick=function(){b.disabled=true;window.LubAuth.signIn().catch(function(e){b.disabled=false;if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')gateScreen('No se pudo iniciar sesi\u00f3n. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.',true)})};
+}
+function gate(start){
+  if(!window.LubAuth){gateScreen('No se pudo cargar el inicio de sesi\u00f3n. Recarga la p\u00e1gina.',false);return}
+  var started=false,deny='';
+  gateScreen('',false);
+  window.LubAuth.onChange(function(u){
+    if(!u){started=false;gateScreen(deny,true);deny='';return}
+    sha((u.email||'').toLowerCase()).then(function(h){
+      if(OK_HASH.indexOf(h)<0){
+        deny='Esa cuenta no tiene acceso. Usa una cuenta autorizada.';
+        window.LubAuth.signOut();
+        return;
+      }
+      if(!started){started=true;start()}
+    });
+  });
+}
+gate(render);
 })();
 </script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
