@@ -925,14 +925,38 @@ document.addEventListener('keydown',function(e){
 /* Acceso: solo entran las cuentas de Google autorizadas (se guardan como huella SHA-256, no como texto). */
 var OK_HASH=['a4e724ab18ddc03247b8af2e9196971440442d063ab9a11aa77350fc5baa87a9','4bdccf1a26ed039bf52495d321dc8d4fa1f3a0879ba168bf33e242947fd5ca4e'];
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
-function gateScreen(msg,btn){
+function gateScreen(msg,show,keep){
   var a=document.getElementById('app');
-  a.innerHTML='<div class="head"><h1>Conteo de inventario</h1><p class="sub">Para entrar, inicia sesi\u00f3n con una cuenta autorizada.</p></div>'
-    +(msg?'<p class="sub" style="color:var(--bad)">'+msg+'</p>':'')
-    +(btn?'<button class="btn pri" id="gin">Iniciar sesi\u00f3n con Google</button> ':'')
-    ;
-  var b=document.getElementById('gin');
-  if(b)b.onclick=function(){b.disabled=true;window.LubAuth.signIn().catch(function(e){b.disabled=false;if(e&&e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')gateScreen('No se pudo iniciar sesi\u00f3n. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.',true)})};
+  var em=(keep&&keep.e)||'';
+  a.innerHTML='<div class="head"><h1>Conteo de inventario</h1><p class="sub">Para entrar, inicia sesi\u00f3n con tu correo y tu clave. Si es tu primera vez, escribe tu correo, elige una clave y toca \u201cCrear mi clave\u201d.</p></div>'
+    +(msg?'<p class="sub" id="gmsg" style="color:'+(keep&&keep.ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
+    +(show?'<div class="card" style="display:grid;gap:10px;max-width:380px"><input id="ge" type="email" autocomplete="username" placeholder="Correo" value="'+em.replace(/"/g,'')+'" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><input id="gp" type="password" autocomplete="current-password" placeholder="Clave (m\u00ednimo 8 caracteres)" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><button class="btn pri" id="gin">Entrar</button><button class="btn" id="gcr">Crear mi clave</button><button class="linkbtn" id="grs">Olvid\u00e9 mi clave</button></div>':'');
+  if(!show)return;
+  function val(){return{e:document.getElementById('ge').value.trim().toLowerCase(),p:document.getElementById('gp').value}}
+  function allowed(e){return sha(e).then(function(h){return OK_HASH.indexOf(h)>=0})}
+  function fail(err,e){
+    var c=err&&err.code,m='No se pudo completar. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.';
+    if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')m='Correo o clave incorrectos. Si es tu primera vez, toca \u201cCrear mi clave\u201d.';
+    else if(c==='auth/email-already-in-use')m='Ese correo ya tiene clave. Toca \u201cEntrar\u201d, o \u201cOlvid\u00e9 mi clave\u201d si no la recuerdas.';
+    else if(c==='auth/weak-password')m='La clave es muy corta. Usa al menos 8 caracteres.';
+    else if(c==='auth/invalid-email')m='El correo no es v\u00e1lido.';
+    else if(c==='auth/too-many-requests')m='Demasiados intentos. Espera unos minutos y vuelve a intentar.';
+    gateScreen(m,true,{e:e});
+  }
+  function run(kind){
+    var v=val();
+    if(!v.e){gateScreen('Escribe tu correo.',true,{e:v.e});return}
+    allowed(v.e).then(function(ok){
+      if(!ok){gateScreen('Ese correo no tiene acceso a esta app.',true,{e:v.e});return}
+      if(kind==='reset'){window.LubAuth.reset(v.e).then(function(){gateScreen('Te enviamos un correo para elegir una clave nueva. Revisa tambi\u00e9n la carpeta de spam.',true,{e:v.e,ok:1})},function(er){fail(er,v.e)});return}
+      if(v.p.length<8){gateScreen('La clave debe tener al menos 8 caracteres.',true,{e:v.e});return}
+      var btns=document.querySelectorAll('#gin,#gcr,#grs');for(var i=0;i<btns.length;i++)btns[i].disabled=true;
+      window.LubAuth[kind==='create'?'create':'signIn'](v.e,v.p).catch(function(er){fail(er,v.e)});
+    });
+  }
+  document.getElementById('gin').onclick=function(){run('in')};
+  document.getElementById('gcr').onclick=function(){run('create')};
+  document.getElementById('grs').onclick=function(){run('reset')};
 }
 function gate(start){
   if(!window.LubAuth){gateScreen('No se pudo cargar el inicio de sesi\u00f3n. Recarga la p\u00e1gina.',false);return}
@@ -942,7 +966,7 @@ function gate(start){
     if(!u){started=false;gateScreen(deny,true);deny='';return}
     sha((u.email||'').toLowerCase()).then(function(h){
       if(OK_HASH.indexOf(h)<0){
-        deny='Esa cuenta no tiene acceso. Usa una cuenta autorizada.';
+        deny='Ese correo no tiene acceso a esta app.';
         window.LubAuth.signOut();
         return;
       }
