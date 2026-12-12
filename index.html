@@ -710,6 +710,8 @@ function render(){menuSync();
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
   var h='<header class="head"><h1>Conteo de inventario</h1></header>'+tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
+  var rq=ADMIN?reqCount():0;
+  if(rq)h+='<div class="card" style="border-color:var(--accent)"><div class="inv"><div><b>'+(rq===1?'1 usuario espera tu aprobación':rq+' usuarios esperan tu aprobación')+'</b><div class="muted">Revísalos en Administración.</div></div><button class="btn sm pri" data-a="admin">Revisar</button></div></div>';
   if(open.length){
     h+='<div class="card"><b>Conteos en curso</b>';
     open.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
@@ -1021,12 +1023,15 @@ document.addEventListener('click',function(e){
     var mp=$('#mpw').value,pr=pwRules(mp);if(!pr.len||!pr.up||!pr.sp){mer.textContent='La contraseña inicial debe tener al menos 8 caracteres, 1 mayúscula y 1 caracter especial.';return}
     mer.textContent='';t.disabled=true;var lbl=t.innerHTML;t.innerHTML='<span class="spin" aria-hidden="true"></span>Creando el usuario\u2026';
     var role=mr==='admin'?'admin':'user',fin=function(){t.disabled=false;t.innerHTML=lbl};
-    var give=function(){return window.LubDB.set('members',me,{role:role,addedBy:ME,addedAt:Date.now()})};
+    var give=function(){return window.LubDB.set('members',me,{role:role,addedBy:ME,addedAt:Date.now()}).then(function(){window.LubDB.del('requests',me).catch(function(){})})};
     window.LubAuth.adminCreate(me,mp).then(function(){return give().then(function(){fin();$('#mem').value='';$('#mpw').value='';$('#mpw').dispatchEvent(new Event('input'));
         toast('Listo. A '+me+' le llegó un correo para confirmar su cuenta (que revise también la carpeta de spam). Después de confirmarlo entra con la contraseña inicial que le pases.');loadMembers()})},
       function(er){var c=er&&er.code;
         if(c==='auth/email-already-in-use'){return give().then(function(){fin();$('#mem').value='';$('#mpw').value='';toast(me+' ya tenía usuario. Le diste acceso y entra con la contraseña que ya tenía.');loadMembers()})}
         throw er}).catch(function(er){fin();mer.textContent=er&&er.code&&/^auth\//.test(er.code)?pwErr(er.code):cloudErr(er)})}
+  else if(a==='rok'){if(!ADMIN)return;var ae=t.getAttribute('data-e');t.disabled=true;
+    window.LubDB.batch([{op:'set',c:'members',id:ae,data:{role:'user',addedBy:ME,addedAt:Date.now()}},{op:'del',c:'requests',id:ae}]).then(function(){toast('Listo, '+ae+' ya puede entrar.');loadMembers()},function(e){t.disabled=false;toast(cloudErr(e))})}
+  else if(a==='rno'){if(!ADMIN)return;var ne=t.getAttribute('data-e');confirmBox('Rechazar usuario',esc(ne)+' no va a poder entrar a la app. Si después cambias de opinión, puedes crearle el usuario en Crear usuario.','Rechazar',function(){window.LubDB.update('requests',ne,[[['status'],'rejected']]).then(function(){toast('Solicitud rechazada.')},function(e){toast(cloudErr(e))})},'bad')}
   else if(a==='mgen'){var mi=$('#mpw');if(!mi)return;mi.value=genPw();mi.dispatchEvent(new Event('input'));mi.focus()}
   else if(a==='mrole'){if(!ADMIN)return;var re=t.getAttribute('data-e'),cm=(MEMBERS||[]).filter(function(m){return m.id===re})[0];if(!cm)return;
     t.disabled=true;window.LubDB.update('members',re,[[['role'],cm.data.role==='admin'?'user':'admin']]).then(loadMembers,function(e){t.disabled=false;toast(cloudErr(e))})}
@@ -1207,7 +1212,7 @@ function cloudFail(e){
 }
 function stopCloud(){
   clearTimeout(saveT);UNSUB.forEach(function(f){try{f()}catch(e){}});UNSUB=[];
-  CLOUD=false;STARTED=false;SYN={};STORES_SYN=null;STORES_READY=false;LOADING={};PEND={};MEMBERS=null;ME='';ADMIN=false;OWNER=false;menuSync();
+  CLOUD=false;STARTED=false;SYN={};STORES_SYN=null;STORES_READY=false;LOADING={};PEND={};MEMBERS=null;ME='';ADMIN=false;OWNER=false;REQS={};stopPend();menuSync();
   D=fresh();U.view='home';U.invId=null;METAID=null;
 }
 function startCloud(done){
@@ -1227,6 +1232,7 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 var EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function adminHTML(){
   var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>Administración</h1><p class="sub">Solo los administradores ven esta pantalla.</p></header>';
+  h+=reqHTML();
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios con acceso</h3><p class="muted" style="margin:4px 0 0">Crea el usuario de cada persona que va a contar, con su correo y una contraseña inicial. A la persona le llega un correo para confirmar su cuenta (que revise también la carpeta de spam). Cuando lo confirme, entra con la contraseña que le pasaste y después puede cambiarla en el menú. Si le quitas el acceso, deja de entrar desde ese momento y sus conteos quedan guardados.</p><div id="mlist">'+(MEMBERS?membersHTML():'<p class="muted">Cargando usuarios…</p>')+'</div>';
   h+='<div class="mform"><h4>Crear usuario</h4>'
    +'<div class="gfield"><label for="mem">Correo</label><div class="gwrap"><input type="email" id="mem" placeholder="nombre@correo.cl" maxlength="120" autocomplete="off">'+GIC.mail+'</div></div>'
@@ -1282,7 +1288,7 @@ function gateScreen(msg,show,keep){
   var IC={mail:'<svg class="gic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',lock:'<svg class="gic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'};
   var EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   function inp(id,type,ac,lab,ph,val){var pw=type==='password';return '<div class="gfield"><label for="'+id+'">'+lab+'</label><div class="gwrap"><input id="'+id+'" type="'+type+'" autocomplete="'+ac+'" placeholder="'+ph+'"'+(val?' value="'+val+'"':'')+'>'+(pw?IC.lock+'<button type="button" class="geye" data-for="'+id+'" aria-label="Mostrar contraseña">'+EYE+'</button>':IC.mail)+'</div></div>'}
-  a.innerHTML='<div class="head" style="text-align:center"><h1>'+(cr?'Crear usuario':'Conteo de inventario')+'</h1><p class="sub">'+(cr?'Escribe tu correo y elige una contraseña, cada uno dos veces. Después te enviamos un correo para confirmar tu dirección.':'Inicia sesión con tu correo y tu contraseña.')+'</p></div>'
+  a.innerHTML='<div class="head" style="text-align:center"><h1>'+(cr?'Crear usuario':'Conteo de inventario')+'</h1><p class="sub">'+(cr?'Escribe tu correo y elige una contraseña, cada uno dos veces. Después te enviamos un correo para confirmar tu dirección, y un administrador tiene que aprobar tu cuenta.':'Inicia sesión con tu correo y tu contraseña.')+'</p></div>'
     +(show?'<form class="gbox gcard'+(keep&&keep.anim?' gin-'+(cr?'r':'l'):'')+'" id="gcard" method="post" action="#" novalidate autocomplete="on">'
       +'<p class="gtitle">'+(cr?'Nuevo <i>usuario</i>':'Bienvenido a <i>Lubricar</i>')+'</p>'
       +(msg?'<p class="galert'+(keep&&keep.ok?' ok':'')+'" id="gmsg" role="alert">'+msg+'</p>':'')
@@ -1348,15 +1354,50 @@ function enter(u){
   sha(e).then(function(h){
     var own=h===OWNER_HASH;
     (own?Promise.resolve({role:'admin'}):window.LubDB.get('members',e)).then(function(m){
-      if(!m){GATE.deny='Ese correo todavía no tiene acceso. Pídele al administrador que lo agregue en Administración.';window.LubAuth.signOut();return}
+      if(!m){pendingScreen(u,e);return}
+      stopPend();
       ME=e;OWNER=own;ADMIN=own||m.role==='admin';
-      if(!GATE.started){GATE.started=true;startCloud(GATE.start)}
+      if(!GATE.started){GATE.started=true;startCloud(GATE.start);if(ADMIN)watchReqs()}
     },function(er){
       if(er&&/permission-denied/.test(er.code||'')){GATE.deny='Ese correo todavía no tiene acceso. Pídele al administrador que lo agregue en Administración.';window.LubAuth.signOut();return}
       document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">No se pudo revisar tu acceso. Revisa tu conexión.</p></div><div class="card" style="max-width:380px;margin:0 auto;display:grid"><button class="btn pri" id="vretry">Reintentar</button></div>';
       document.getElementById('vretry').onclick=function(){enter(u)};
     });
   });
+}
+var PENDW=null,REQS={};
+function stopPend(){if(PENDW){try{PENDW()}catch(x){}PENDW=null}}
+function pendingScreen(u,e,note){
+  var a=document.getElementById('app');$('#tabbar').hidden=true;
+  function show(rej){
+    a.innerHTML='<div class="head" style="text-align:center"><h1>'+(rej?'Cuenta no aprobada':'Cuenta en espera')+'</h1><p class="sub">'+(rej?'Un administrador no aprobó la cuenta de <b>'+esc(e)+'</b>. Si crees que es un error, habla con el administrador de Lubricar.':'Tu cuenta <b>'+esc(e)+'</b> está creada. Ahora un administrador de Lubricar tiene que aprobarla. Cuando la apruebe, entras directo a la app.')+'</p>'+(note?'<p class="sub neg">'+note+'</p>':'')+'</div>'
+      +'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto">'+(rej?'':'<p class="sub" style="text-align:center;margin:0"><span class="spin" aria-hidden="true"></span>Esperando la aprobación…</p><button class="btn" id="pchk">Revisar de nuevo</button>')+'<button class="linkbtn" id="pout">Cerrar sesión</button></div>';
+    var c=document.getElementById('pchk');if(c)c.onclick=function(){stopPend();enter(u)};
+    document.getElementById('pout').onclick=function(){stopPend();window.LubAuth.signOut()};
+  }
+  window.LubDB.get('requests',e).then(function(r){
+    if(r&&r.status==='rejected'){show(true);return}
+    show(false);
+    if(!r)window.LubDB.set('requests',e,{email:e,status:'pending',at:Date.now()}).catch(function(){show(false)});
+    stopPend();
+    PENDW=window.LubDB.watchDoc('members',e,function(m){if(m){stopPend();enter(u)}},function(){});
+  },function(){show(false)});
+}
+function watchReqs(){
+  REQS={};
+  UNSUB.push(window.LubDB.watch('requests',function(ch){
+    ch.forEach(function(c){if(c.type==='removed'||!c.data||c.data.status!=='pending')delete REQS[c.id];else REQS[c.id]=c.data});
+    var el=$('#rlist');if(el)el.outerHTML=reqHTML();
+    if(U.view==='home')later();
+  },function(){}));
+}
+function reqCount(){return Object.keys(REQS).length}
+function reqHTML(){
+  var L=Object.keys(REQS).sort(function(a,b){return (REQS[a].at||0)-(REQS[b].at||0)});
+  if(!L.length)return '<div id="rlist"></div>';
+  var h='<div id="rlist" class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios esperando aprobación ('+L.length+')</h3><p class="muted" style="margin:4px 0 0">Estas personas crearon su usuario y confirmaron su correo. Si apruebas, entran como Usuario (después puedes hacerlas administradoras).</p>';
+  L.forEach(function(k){h+='<div class="inv"><div><b>'+esc(k)+'</b><div class="muted">'+(REQS[k].at?'Lo pidió el '+dstr(REQS[k].at):'')+'</div></div><div class="seg"><button data-a="rok" data-e="'+esc(k)+'" aria-pressed="true">Aprobar</button><button data-a="rno" data-e="'+esc(k)+'" aria-pressed="false">Rechazar</button></div></div>'});
+  return h+'</div>';
 }
 function gate(start){
   if(!window.LubAuth||!window.LubDB){gateScreen('No se pudo cargar el inicio de sesión. Recarga la página.',false);return}
