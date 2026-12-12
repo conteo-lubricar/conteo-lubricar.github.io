@@ -1012,11 +1012,11 @@ document.addEventListener('click',function(e){
     var mp=$('#mpw').value,pr=pwRules(mp);if(!pr.len||!pr.up||!pr.sp){mer.textContent='La contraseña inicial debe tener al menos 8 caracteres, 1 mayúscula y 1 caracter especial.';return}
     mer.textContent='';t.disabled=true;var lbl=t.innerHTML;t.innerHTML='<span class="spin" aria-hidden="true"></span>Creando el usuario\u2026';
     var role=mr==='admin'?'admin':'user',fin=function(){t.disabled=false;t.innerHTML=lbl};
-    var give=function(pre){var d={role:role,addedBy:ME,addedAt:Date.now()};if(pre)d.pre=true;return window.LubDB.set('members',me,d)};
-    window.LubAuth.adminCreate(me,mp).then(function(){return give(true).then(function(){fin();$('#mem').value='';$('#mpw').value='';$('#mpw').dispatchEvent(new Event('input'));
-        toast('Listo. Usuario creado para '+me+'. Pásale su contraseña inicial para que entre.');loadMembers()})},
+    var give=function(){return window.LubDB.set('members',me,{role:role,addedBy:ME,addedAt:Date.now()})};
+    window.LubAuth.adminCreate(me,mp).then(function(){return give().then(function(){fin();$('#mem').value='';$('#mpw').value='';$('#mpw').dispatchEvent(new Event('input'));
+        toast('Listo. A '+me+' le llegó un correo para confirmar su cuenta (que revise también la carpeta de spam). Después de confirmarlo entra con la contraseña inicial que le pases.');loadMembers()})},
       function(er){var c=er&&er.code;
-        if(c==='auth/email-already-in-use'){return give(false).then(function(){fin();$('#mem').value='';$('#mpw').value='';toast(me+' ya tenía usuario. Le diste acceso y entra con la contraseña que ya tenía.');loadMembers()})}
+        if(c==='auth/email-already-in-use'){return give().then(function(){fin();$('#mem').value='';$('#mpw').value='';toast(me+' ya tenía usuario. Le diste acceso y entra con la contraseña que ya tenía.');loadMembers()})}
         throw er}).catch(function(er){fin();mer.textContent=er&&er.code&&/^auth\//.test(er.code)?pwErr(er.code):cloudErr(er)})}
   else if(a==='mgen'){var mi=$('#mpw');if(!mi)return;mi.value=genPw();mi.dispatchEvent(new Event('input'));mi.focus()}
   else if(a==='mrole'){if(!ADMIN)return;var re=t.getAttribute('data-e'),cm=(MEMBERS||[]).filter(function(m){return m.id===re})[0];if(!cm)return;
@@ -1216,7 +1216,7 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 var EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function adminHTML(){
   var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>Administración</h1><p class="sub">Solo los administradores ven esta pantalla.</p></header>';
-  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios con acceso</h3><p class="muted" style="margin:4px 0 0">Crea el usuario de cada persona que va a contar, con su correo y una contraseña inicial. Pásale esa contraseña a la persona: con ella entra a la app y después puede cambiarla en el menú. Si le quitas el acceso, deja de entrar desde ese momento y sus conteos quedan guardados.</p><div id="mlist">'+(MEMBERS?membersHTML():'<p class="muted">Cargando usuarios…</p>')+'</div>';
+  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios con acceso</h3><p class="muted" style="margin:4px 0 0">Crea el usuario de cada persona que va a contar, con su correo y una contraseña inicial. A la persona le llega un correo para confirmar su cuenta (que revise también la carpeta de spam). Cuando lo confirme, entra con la contraseña que le pasaste y después puede cambiarla en el menú. Si le quitas el acceso, deja de entrar desde ese momento y sus conteos quedan guardados.</p><div id="mlist">'+(MEMBERS?membersHTML():'<p class="muted">Cargando usuarios…</p>')+'</div>';
   h+='<div class="mform"><h4>Crear usuario</h4>'
    +'<div class="gfield"><label for="mem">Correo</label><div class="gwrap"><input type="email" id="mem" placeholder="nombre@correo.cl" maxlength="120" autocomplete="off">'+GIC.mail+'</div></div>'
    +'<div class="gfield"><label for="mpw">Contraseña inicial</label><div class="gwrap"><input type="text" id="mpw" placeholder="La que le pasarás a la persona" maxlength="64" autocomplete="new-password" spellcheck="false">'+GIC.lock+'</div></div>'
@@ -1340,7 +1340,7 @@ function gate(start){
   window.LubAuth.onChange(function(u){
     if(!u){stopCloud();GATE.started=false;gateScreen(GATE.deny,true);GATE.deny='';return}
     if(!u.emailVerified){
-      window.LubDB.get('members',(u.email||'').toLowerCase()).then(function(m){if(m&&m.pre)enter(u);else verifyScreen(u)},function(){verifyScreen(u)});return}
+      verifyScreen(u);return}
     enter(u);
   });
 }
