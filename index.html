@@ -62,6 +62,11 @@ h1,h2,h3{margin:0}
 .btn.busy[disabled]{opacity:1;cursor:wait}
 .busymsg{text-align:center;margin:2px 0 0;font-weight:600;color:var(--accent);animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
+.gcard{transition:opacity .18s ease,transform .18s ease}
+.gout-l{opacity:0;transform:translateX(-28px)}.gout-r{opacity:0;transform:translateX(28px)}
+@keyframes ginR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes ginL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+.gin-r{animation:ginR .26s ease both}.gin-l{animation:ginL .26s ease both}
+@media (prefers-reduced-motion:reduce){.gcard{transition:none}.gin-r,.gin-l{animation:none}}
 .linkbtn{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:6px 4px;min-height:36px;text-decoration:underline}
 .chip{display:inline-block;font:600 12px/1 var(--f-body);padding:5px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);white-space:nowrap}
 .chip.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
@@ -1114,7 +1119,7 @@ function gateScreen(msg,show,keep){
   function inp(id,type,ac,ph,val){return '<input id="'+id+'" type="'+type+'" autocomplete="'+ac+'" placeholder="'+ph+'"'+(val?' value="'+val+'"':'')+' style="'+st+'">'}
   a.innerHTML='<div class="head" style="text-align:center"><h1>'+(cr?'Crear usuario':'Conteo de inventario')+'</h1><p class="sub">'+(cr?'Escribe tu correo y elige una contraseña, cada uno dos veces. Después te enviamos un correo para confirmar tu dirección.':'Inicia sesión con tu correo y tu contraseña.')+'</p></div>'
     +(msg?'<p class="sub" id="gmsg" style="text-align:center;color:'+(keep&&keep.ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
-    +(show?'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto">'
+    +(show?'<div class="card gcard'+(keep&&keep.anim?' gin-'+(cr?'r':'l'):'')+'" id="gcard" style="display:grid;gap:10px;max-width:380px;margin:0 auto">'
       +(cr?inp('ge','email','username','Correo',em)+inp('ge2','email','off','Repite tu correo','')+inp('gp','password','new-password','Contraseña (mínimo 8 caracteres)','')+inp('gp2','password','new-password','Repite tu contraseña','')
           +'<button class="btn pri" id="gcr">Crear usuario</button><button class="linkbtn" id="gsw">Ya tengo usuario, iniciar sesión</button>'
         :inp('ge','email','username','Correo',em)+inp('gp','password','current-password','Contraseña','')
@@ -1154,7 +1159,7 @@ function gateScreen(msg,show,keep){
   if(bi)bi.onclick=function(){run('in')};
   if(bc)bc.onclick=function(){run('create')};
   if(br)br.onclick=function(){run('reset')};
-  document.getElementById('gsw').onclick=function(){gateScreen('',true,{e:v('ge').trim().toLowerCase(),m:cr?'in':'create'})};
+  document.getElementById('gsw').onclick=function(){var k={e:v('ge').trim().toLowerCase(),m:cr?'in':'create',anim:true},c=document.getElementById('gcard'),h=a.querySelector('.head');if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches){gateScreen('',true,k);return}c.classList.add(cr?'gout-r':'gout-l');if(h){h.style.transition='opacity .18s';h.style.opacity='0'}setTimeout(function(){gateScreen('',true,k);var h2=a.querySelector('.head');if(h2){h2.style.opacity='0';h2.style.transition='opacity .26s';setTimeout(function(){h2.style.opacity='1'},20)}var f=document.getElementById('ge');if(f&&!('ontouchstart' in window))f.focus()},180)};
   [].forEach.call(document.querySelectorAll('#app input'),function(x){x.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();run(cr?'create':'in')}})});
 }
 function verifyScreen(u,msg,ok){
