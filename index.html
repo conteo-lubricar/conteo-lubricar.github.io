@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <script src="vendor/xlsx.bundle.js"></script>
 <script src="vendor/jszip.min.js"></script>
-<script src="auth.js"></script>
+<script src="firebase.js"></script>
 <style>
 /* Colores tomados de lubricar.cl: azul marino #16283c, naranja #e8781e, naranja oscuro #c05a08, crema #f7f5f1. Números en condensada. Una columna, pensada para celular. */
 :root{
@@ -217,7 +217,7 @@ var STORES=[
 ];
 var COLS={bodega:'Bodega',sublinea:'Sublinea',linea:'Linea',articulo:'Articulo',sku:'SKU',cant:'CantidadStock',fecha:'FechaUltimoMovimiento',precio:'PrecioBaseArticulo'};
 var NORM={bodega:'bodega',sublinea:'sublinea',linea:'linea',articulo:'articulo',sku:'sku',cantidadstock:'cant',fechaultimomovimiento:'fecha',preciobasearticulo:'precio'};
-var D=load();
+var D=fresh();
 var U={view:'home',storeId:null,invId:null,tab:'contar',scope:'all',linea:'',estado:'todos',orden:'linea',q:'',limit:30,
   gmode:'linea',gline:'',gsub:'',gmarca:'',gmed:'',gq:'',gfilter:'',pview:'all',plimit:40};
 var META=null,METAID=null,toastT=null,saveT=null;
@@ -254,19 +254,15 @@ function toast(t){var e=document.createElement('div');e.className='toast';e.text
 /* ---------- datos ---------- */
 function seed(){
   var d={stores:{},invs:{}};
-  STORES.forEach(function(s){d.stores[s.id]={id:s.id,name:s.name,sub:s.sub,bodegas:[{id:uid('b'),name:s.bodega||'Bodega general'}]}});
+  STORES.forEach(function(s){d.stores[s.id]={id:s.id,name:s.name,sub:s.sub,bodegas:[{id:'b-'+s.id,name:s.bodega||'Bodega general'}]}});
   return d;
 }
+function fresh(){return {stores:seed().stores,invs:{}}}
 function load(){
   try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.stores)return d}}catch(e){}
   return seed();
 }
-function save(){
-  clearTimeout(saveT);
-  saveT=setTimeout(function(){
-    try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('No se pudo guardar en este dispositivo. Descarga el archivo antes de salir.')}
-  },250);
-}
+function save(){clearTimeout(saveT);saveT=setTimeout(flush,400)}
 function inv(){return D.invs[U.invId]}
 function store(id){return D.stores[id||U.storeId]}
 function bodegaName(i){var s=D.stores[i.storeId];if(!s)return '';var b=s.bodegas.filter(function(x){return x.id===i.bodegaId})[0];return b?b.name:''}
@@ -310,7 +306,7 @@ function parseXlsx(buf,fname){
 function createInv(storeId,bodegaId,name,p){
   var id=uid('i');
   D.invs[id]={id:id,storeId:storeId,bodegaId:bodegaId,name:name,created:Date.now(),status:'open',finishedAt:null,
-    file:p.file,sheet:p.sheet,headers:p.headers,ix:p.ix,rows:p.rows,counts:{},locs:{},uncounted:'keep',resp:'',cargo:''};
+    file:p.file,sheet:p.sheet,headers:p.headers,ix:p.ix,rows:p.rows,counts:{},locs:{},uncounted:'keep',resp:'',cargo:'',createdBy:ME};
   save();return id;
 }
 
@@ -562,6 +558,7 @@ function render(){
   var app=$('#app'),tb=$('#tabbar');
   if(U.view==='home'){tb.hidden=true;app.innerHTML=homeHTML();return}
   if(U.view==='store'){tb.hidden=true;app.innerHTML=storeHTML();return}
+  if(U.view==='admin'){if(!ADMIN){U.view='home';return render()}tb.hidden=true;app.innerHTML=adminHTML();loadMembers();return}
   tb.hidden=false;
   app.innerHTML=invHTML();
   renderTabs();
@@ -569,7 +566,7 @@ function render(){
 }
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
-  var h='<header class="head"><h1>Conteo de inventario</h1></header>'+tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
+  var h='<header class="head"><h1>Conteo de inventario</h1><p class="sub" style="display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap">Sesi\u00f3n: '+esc(ME)+(ADMIN?' <button class="linkbtn" data-a="admin">Administraci\u00f3n</button>':'')+' <button class="linkbtn" data-a="logout">Cerrar sesi\u00f3n</button></p></header>'+tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
   if(open.length){
     h+='<div class="card"><b>Conteos en curso</b>';
     open.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
@@ -582,7 +579,7 @@ function homeHTML(){
     var n=Object.keys(D.invs).filter(function(k){return D.invs[k].storeId===s.id&&D.invs[k].status==='open'}).length;
     h+='<button class="card store" data-a="store" data-id="'+s.id+'"><h3>'+esc(s.name)+'</h3><p>'+esc(s.sub)+'</p><p style="margin-top:8px"><span class="chip">'+s.bodegas.length+' bodega'+(s.bodegas.length===1?'':'s')+'</span> '+(n?'<span class="chip acc">'+n+' en curso</span>':'')+'</p></button>';
   });
-  return h+'</div><p class="muted" style="margin-top:18px">Los datos se guardan en este navegador. Descarga el xlsx al cerrar cada conteo.</p>';
+  return h+'</div><p class="muted" style="margin-top:18px">Los conteos se guardan en l\u00ednea y los ven todas las personas con acceso. Si se corta la conexi\u00f3n, el tel\u00e9fono los guarda y los sube al volver. Descarga el xlsx al cerrar cada conteo.</p>';
 }
 function storeHTML(){
   var s=store();
@@ -594,7 +591,7 @@ function storeHTML(){
     if(!L.length)h+='<p class="muted" style="margin:10px 0 0">Aún no hay inventarios en esta bodega. Sube el stock exportado del ERP para empezar.</p>';
     L.forEach(function(i){
       var done=Object.keys(i.counts).length;
-      h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+dstr(i.created)+' · '+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">'+(i.status==='done'?'Ver resultados':'Continuar con el conteo')+'</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
+      h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+dstr(i.created)+' · '+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">'+(i.status==='done'?'Ver resultados':'Continuar con el conteo')+'</button>'+(ADMIN?'<button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button>':'')+'</div></div>';
     });
     h+='</div>';
   });
@@ -723,7 +720,7 @@ function addProductModal(){
      if(x.precio>=0)r[x.precio]=pr===''?0:Number(pr);
      var idx=i.rows.length;i.rows.push(r);
      i.extra=i.extra||{};i.extra[idx]=1;
-     i.counts[idx]={q:Math.round(+q),t:Date.now()};
+     i.counts[idx]={q:Math.round(+q),t:Date.now(),u:ME};
      var loc=[].map.call(o.querySelectorAll('[data-ap=loc]'),function(e){return e.value.trim().replace(/-/g,'')});
      i.locs[idx]=loc.some(Boolean)?loc.join('-'):'';
      save();METAID=null;U.estado='todos';U.scope='all';U.linea='';U.q=sku;U.limit=30;
@@ -741,7 +738,7 @@ function readLoc(card){var v=[].map.call(card.querySelectorAll('[data-f=loc]'),f
 function confirmCount(card){
   var i=inv(),k=+card.getAttribute('data-i'),qv=$('[data-f=q]',card).value.trim();
   if(qv===''||isNaN(+qv)||+qv<0){toast('Escribe la cantidad contada. Si no hay nada, escribe 0.');return}
-  i.counts[k]={q:Math.round(+qv),t:Date.now()};
+  i.counts[k]={q:Math.round(+qv),t:Date.now(),u:ME};
   i.locs[k]=readLoc(card);
   save();
   var fl=filtered().some(function(m){return m.i===k});if(fl){card.outerHTML=cardHTML(meta()[k]);renderTabsOnly()}else{renderTabs()}
@@ -872,9 +869,18 @@ document.addEventListener('click',function(e){
   else if(a==='renb'){var s2=store(),bb=s2.bodegas.filter(function(b){return b.id===t.getAttribute('data-b')})[0];
     modal('<h2>Renombrar bodega</h2><input type="text" id="rn" value="'+esc(bb.name)+'" maxlength="60">',[{label:'Cancelar'},{label:'Guardar',cls:'pri',fn:function(o){var v=$('#rn',o).value.trim();if(!v)return false;bb.name=v;save();render()}}])}
   else if(a==='delb'){var s3=store(),bid=t.getAttribute('data-b');confirmBox('Eliminar bodega','Se elimina la bodega vacía. No tiene inventarios.','Eliminar',function(){s3.bodegas=s3.bodegas.filter(function(b){return b.id!==bid});save();render()},'bad')}
-  else if(a==='delinv'){var id=t.getAttribute('data-id');confirmBox('Borrar inventario','Se borra el inventario y todos sus conteos de este navegador. No se puede deshacer. ¿Seguro?','Borrar',function(){delete D.invs[id];save();render()},'bad')}
+  else if(a==='delinv'){if(!ADMIN)return;var id=t.getAttribute('data-id');confirmBox('Borrar inventario','Se borra el inventario y todos sus conteos para todas las personas con acceso. No se puede deshacer. ¿Seguro?','Borrar',function(){delete D.invs[id];save();render()},'bad')}
+  else if(a==='admin'){if(!ADMIN)return;U.view='admin';MEMBERS=null;render();window.scrollTo(0,0)}
+  else if(a==='logout'){clearTimeout(saveT);flush();window.LubAuth.signOut()}
+  else if(a==='madd'){if(!ADMIN)return;var me=$('#mem').value.trim().toLowerCase(),mr=$('#mro').value,mer=$('#merr');
+    if(!EMAIL_RE.test(me)){mer.textContent='Escribe un correo v\u00e1lido.';return}
+    if((MEMBERS||[]).some(function(m){return m.id===me})||(OWNER&&me===ME)){mer.textContent='Ese correo ya tiene acceso.';return}
+    t.disabled=true;window.LubDB.set('members',me,{role:mr==='admin'?'admin':'user',addedBy:ME,addedAt:Date.now()}).then(function(){toast('Listo. '+me+' ya puede crear su usuario en la app.');$('#mem').value='';t.disabled=false;loadMembers()},function(e){t.disabled=false;mer.textContent=cloudErr(e)})}
+  else if(a==='mrole'){if(!ADMIN)return;var re=t.getAttribute('data-e'),cm=(MEMBERS||[]).filter(function(m){return m.id===re})[0];if(!cm)return;
+    t.disabled=true;window.LubDB.update('members',re,[[['role'],cm.data.role==='admin'?'user':'admin']]).then(loadMembers,function(e){t.disabled=false;toast(cloudErr(e))})}
+  else if(a==='mdel'){if(!ADMIN)return;var de=t.getAttribute('data-e');confirmBox('Quitar acceso',esc(de)+' deja de entrar a la app desde ahora. Sus conteos quedan guardados.','Quitar acceso',function(){window.LubDB.del('members',de).then(function(){toast('Acceso quitado.');loadMembers()},function(e){toast(cloudErr(e))})},'bad')}
   else if(a==='repeat'){var src=D.invs[t.getAttribute('data-id')],nid=uid('i');
-    D.invs[nid]=JSON.parse(JSON.stringify(src));var c=D.invs[nid];c.id=nid;c.name=src.name+' (repetido)';c.created=Date.now();c.status='open';c.finishedAt=null;c.counts={};c.locs=src.locs;c.uncounted='keep';save();openInv(nid)}
+    D.invs[nid]=JSON.parse(JSON.stringify(src));var c=D.invs[nid];c.id=nid;c.name=src.name+' (repetido)';c.created=Date.now();c.status='open';c.finishedAt=null;c.counts={};c.locs=JSON.parse(JSON.stringify(src.locs||{}));c.createdBy=ME;c.uncounted='keep';save();openInv(nid)}
   else if(a==='more'){U.limit+=30;renderList()}
   else if(a==='mall'){U.limit=1e9;renderList()}
   else if(a==='pall'){U.plimit=1e9;renderTabs()}
@@ -922,56 +928,242 @@ document.addEventListener('keydown',function(e){
   if(e.key==='Enter'&&e.target.getAttribute&&e.target.getAttribute('data-f')==='q'){e.preventDefault();confirmCount(e.target.closest('.pc'))}
 });
 
-/* Acceso: solo entran las cuentas de Google autorizadas (se guardan como huella SHA-256, no como texto). */
-var OK_HASH=['a4e724ab18ddc03247b8af2e9196971440442d063ab9a11aa77350fc5baa87a9','4bdccf1a26ed039bf52495d321dc8d4fa1f3a0879ba168bf33e242947fd5ca4e'];
+/* ---------- datos en línea (Firebase Firestore) ----------
+   Los productos de cada inventario van en documentos app/r_<inventario>_<parte> de 300 filas.
+   Los inventarios, conteos y bodegas se guardan en la base de datos de Firebase del proyecto
+   conteo-lubricar. Las reglas de seguridad solo dejan entrar a los correos agregados en
+   Administración. Cada teléfono guarda una copia para seguir contando sin conexión. */
+var OWNER_HASH='a4e724ab18ddc03247b8af2e9196971440442d063ab9a11aa77350fc5baa87a9';
+var ME='',ADMIN=false,OWNER=false,CLOUD=false,STARTED=false,SYN={},STORES_SYN=null,STORES_READY=false,CH=300,RT=null,UNSUB=[],MEMBERS=null,LOADING={},PEND={},CHECK=function(){};
+var HF=['storeId','bodegaId','name','created','status','finishedAt','file','sheet','headersJson','ixJson','uncounted','resp','cargo','createdBy','nrows','rv'];
+function sj(v){if(v&&typeof v==='object'&&!Array.isArray(v)){var o={};Object.keys(v).sort().forEach(function(k){o[k]=v[k]});return JSON.stringify(o)}return JSON.stringify(v)}
+function jmap(o){var r={};Object.keys(o||{}).forEach(function(k){r[k]=sj(o[k])});return r}
+function chunkList(rows){var a=[];for(var k=0;k<rows.length;k+=CH)a.push(JSON.stringify(rows.slice(k,k+CH)));return a}
+function lastCh(rows){return rows.length?JSON.stringify(rows.slice(Math.floor((rows.length-1)/CH)*CH)):''}
+function headOf(i){return {storeId:i.storeId||'',bodegaId:i.bodegaId||'',name:i.name||'',created:i.created||0,status:i.status||'open',finishedAt:i.finishedAt||null,file:i.file||'',sheet:i.sheet||'',
+  headersJson:JSON.stringify(i.headers||[]),ixJson:JSON.stringify(i.ix||{}),uncounted:i.uncounted||'keep',resp:i.resp||'',cargo:i.cargo||'',createdBy:i.createdBy||'',nrows:i.rows.length,rv:i.rows.length+':'+lastCh(i.rows).length}}
+function snapOf(i,ch){return {head:headOf(i),counts:jmap(i.counts),locs:jmap(i.locs),extra:jmap(i.extra),ch:ch||chunkList(i.rows)}}
+function chunkId(id,n){return 'r_'+id+'_'+n}
+function cloudErr(e){var c=e&&e.code||'';if(/permission-denied/.test(c))return 'No tienes permiso para guardar ese cambio.';return 'No se pudo guardar en línea ('+(c||(e&&e.message)||'error')+'). Revisa la conexión.'}
+function flush(){
+  if(!CLOUD)return;
+  var ops=[];
+  if(STORES_READY){var s0=JSON.stringify(D.stores);if(s0!==STORES_SYN){STORES_SYN=s0;ops.push({op:'set',c:'app',id:'stores',data:{json:s0,by:ME,at:Date.now()}})}}
+  Object.keys(D.invs).forEach(function(id){
+    var i=D.invs[id],p=SYN[id];
+    if(!p){var s=snapOf(i);SYN[id]=s;
+      s.ch.forEach(function(c,n){ops.push({op:'set',c:'app',id:chunkId(id,n),data:{json:c,inv:id}})});
+      ops.push({op:'set',c:'invs',id:id,data:Object.assign({},s.head,{counts:i.counts||{},locs:i.locs||{},extra:i.extra||{}})});
+      return}
+    var h=headOf(i),pairs=[];
+    if(h.rv!==p.head.rv){var ch=chunkList(i.rows);
+      ch.forEach(function(c,n){if(c!==p.ch[n])ops.push({op:'set',c:'app',id:chunkId(id,n),data:{json:c,inv:id}})});
+      for(var n=ch.length;n<p.ch.length;n++)ops.push({op:'del',c:'app',id:chunkId(id,n)});
+      p.ch=ch}
+    HF.forEach(function(f){if(h[f]!==p.head[f]){pairs.push([[f],h[f]]);p.head[f]=h[f]}});
+    ['counts','locs','extra'].forEach(function(f){var cur=jmap(i[f]),old=p[f];
+      Object.keys(cur).forEach(function(k){if(cur[k]!==old[k]){pairs.push([[f,k],i[f][k]]);old[k]=cur[k]}});
+      Object.keys(old).forEach(function(k){if(!(k in cur)){pairs.push([[f,k],undefined]);delete old[k]}});
+    });
+    if(pairs.length)ops.push({op:'upd',c:'invs',id:id,pairs:pairs});
+  });
+  Object.keys(SYN).forEach(function(id){if(D.invs[id])return;var p=SYN[id];delete SYN[id];
+    for(var n=0;n<p.ch.length;n++)ops.push({op:'del',c:'app',id:chunkId(id,n)});
+    ops.push({op:'del',c:'invs',id:id})});
+  for(var a=0;a<ops.length;a+=400)window.LubDB.batch(ops.slice(a,a+400)).catch(function(e){toast(cloudErr(e))});
+}
+function invFrom(id,d,rows){return {id:id,storeId:d.storeId,bodegaId:d.bodegaId,name:d.name||'',created:d.created||0,status:d.status||'open',finishedAt:d.finishedAt||null,file:d.file||'',sheet:d.sheet||'',
+  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||''}}
+function loadRows(id,nrows,tries){
+  var P=[];for(var n=0;n<Math.ceil(nrows/CH);n++)P.push(window.LubDB.get('app',chunkId(id,n)));
+  return Promise.all(P).then(function(L){
+    var rows=[];L.forEach(function(x){if(x)Array.prototype.push.apply(rows,JSON.parse(x.json||'[]'))});
+    if(rows.length<nrows&&(tries||0)<4)return new Promise(function(r){setTimeout(r,1500)}).then(function(){return loadRows(id,nrows,(tries||0)+1)});
+    return rows.slice(0,nrows);
+  });
+}
+function setHead(i,f,v){
+  if(f==='headersJson')i.headers=JSON.parse(v||'[]');
+  else if(f==='ixJson')i.ix=JSON.parse(v||'{}');
+  else if(f!=='nrows'&&f!=='rv')i[f]=v;
+}
+function onInvs(changes){
+  changes.forEach(function(c){
+    var id=c.id;
+    if(c.type==='removed'){delete PEND[id];if(D.invs[id]){delete D.invs[id];delete SYN[id];
+      if(U.view==='inv'&&U.invId===id){U.view='store';toast('El administrador borró ese inventario.')}later()}return}
+    var d=c.data,i=D.invs[id],p=SYN[id];
+    if(!i||!p){
+      if(c.local&&i)return;
+      PEND[id]=d;if(LOADING[id])return;LOADING[id]=1;
+      loadRows(id,d.nrows||0).then(function(rows){
+        var dd=PEND[id];delete LOADING[id];delete PEND[id];
+        if(dd&&!D.invs[id]){var n=invFrom(id,dd,rows);D.invs[id]=n;SYN[id]=snapOf(n);later()}
+        CHECK();
+      },function(){delete LOADING[id];CHECK()});
+      return}
+    if(c.local)return;
+    var h=headOf(i),rowsCh=false,headCh=false,keys=[],extraCh=false;
+    HF.forEach(function(f){var rv=d[f]===undefined?(f==='finishedAt'?null:''):d[f];if(rv===p.head[f])return;
+      if(h[f]===p.head[f]){setHead(i,f,rv);headCh=true;if(f==='rv'||f==='nrows')rowsCh=true}
+      p.head[f]=rv});
+    ['counts','locs','extra'].forEach(function(f){var R=d[f]||{},rj=jmap(R),old=p[f],cur=jmap(i[f]);if(!i[f])i[f]={};
+      Object.keys(rj).forEach(function(k){if(rj[k]===old[k])return;if(cur[k]===old[k]){i[f][k]=R[k];keys.push(k);if(f==='extra')extraCh=true}old[k]=rj[k]});
+      Object.keys(old).forEach(function(k){if(k in rj)return;if(cur[k]===old[k]){delete i[f][k];keys.push(k);if(f==='extra')extraCh=true}delete old[k]});
+    });
+    if(rowsCh&&!LOADING[id]){LOADING[id]=1;
+      loadRows(id,d.nrows||0).then(function(rows){delete LOADING[id];var j=D.invs[id],q=SYN[id];if(!j||!q)return;
+        j.rows=rows;q.ch=chunkList(rows);q.head.nrows=rows.length;q.head.rv=headOf(j).rv;if(U.invId===id)METAID=null;later()},function(){delete LOADING[id]});
+    }
+    if(!headCh&&!keys.length)return;
+    if(U.invId===id&&(extraCh||rowsCh))METAID=null;
+    if(STARTED&&U.view==='inv'&&U.invId===id&&U.tab==='contar'&&!headCh&&!extraCh){refreshCards(keys)}
+    else later();
+  });
+}
+function refreshCards(keys){
+  var M=meta();
+  keys.forEach(function(k){var el=$('.pc[data-i="'+k+'"]');if(!el||el.contains(document.activeElement))return;var m=M[+k];if(m)el.outerHTML=cardHTML(m)});
+  renderTabsOnly();
+}
+function fixStores(o){var b=seed().stores;STORES.forEach(function(s){if(!o[s.id])o[s.id]=b[s.id]});return o}
+function onStores(d,pending,fromCache){
+  if(d&&d.json){
+    if(d.json===STORES_SYN){STORES_READY=true;return}
+    if(!STORES_READY||JSON.stringify(D.stores)===STORES_SYN){D.stores=fixStores(JSON.parse(d.json));STORES_SYN=d.json;STORES_READY=true;later()}
+    else{STORES_SYN=d.json;save()}
+    return;
+  }
+  if(!d&&!fromCache&&!STORES_READY){STORES_READY=true;STORES_SYN=null;save()}
+}
+function later(){
+  clearTimeout(RT);
+  RT=setTimeout(function(){
+    if(!CLOUD||!STARTED)return;
+    var a=document.activeElement;
+    if((a&&a!==document.body&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||$('#layer .ov')){RT=setTimeout(later,1500);return}
+    if(U.view==='inv'&&!D.invs[U.invId])U.view=D.stores[U.storeId]?'store':'home';
+    if(U.view==='store'&&!D.stores[U.storeId])U.view='home';
+    var y=window.scrollY;render();window.scrollTo(0,y);
+  },250);
+}
+function cloudFail(e){
+  if(e&&/permission-denied/.test(e.code||'')){stopCloud();window.LubAuth.signOut();return}
+  toast('Sin conexión con la base de datos. Los conteos se guardan en este teléfono y se suben al volver la conexión.');
+}
+function stopCloud(){
+  clearTimeout(saveT);UNSUB.forEach(function(f){try{f()}catch(e){}});UNSUB=[];
+  CLOUD=false;STARTED=false;SYN={};STORES_SYN=null;STORES_READY=false;LOADING={};PEND={};MEMBERS=null;ME='';ADMIN=false;OWNER=false;
+  D=fresh();U.view='home';U.invId=null;METAID=null;
+}
+function startCloud(done){
+  CLOUD=true;
+  $('#tabbar').hidden=true;
+  document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">Cargando los inventarios…</p></div>';
+  var gotS=false,gotI=false,fired=false;
+  function go(){if(fired)return;fired=true;STARTED=true;done()}
+  CHECK=function(){if(gotS&&gotI&&!Object.keys(LOADING).length)go()};
+  UNSUB.push(window.LubDB.watchDoc('app','stores',function(d,pend,fc){onStores(d,pend,fc);gotS=true;CHECK()},cloudFail));
+  UNSUB.push(window.LubDB.watch('invs',function(ch){onInvs(ch);gotI=true;CHECK()},cloudFail));
+  setTimeout(go,15000);
+}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&CLOUD){clearTimeout(saveT);flush()}});
+
+/* ---------- administración ---------- */
+var EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function adminHTML(){
+  var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>Administración</h1><p class="sub">Solo los administradores ven esta pantalla.</p></header>';
+  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios con acceso</h3><p class="muted" style="margin:4px 0 0">Agrega el correo de cada persona que va a contar. Después, esa persona abre la app, escribe su correo, elige una contraseña y toca “Crear usuario”. Si le quitas el acceso, deja de entrar desde ese momento y sus conteos quedan guardados.</p><div id="mlist">'+(MEMBERS?membersHTML():'<p class="muted">Cargando usuarios…</p>')+'</div>';
+  h+='<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><input type="email" id="mem" placeholder="Correo de la persona" maxlength="120" autocomplete="off" style="flex:1 1 220px"><select id="mro" style="flex:none"><option value="user">Usuario</option><option value="admin">Administrador</option></select><button class="btn pri" data-a="madd">Dar acceso</button></div><p id="merr" class="neg" style="min-height:18px;margin:6px 0 0"></p></div>';
+  var L=Object.keys(D.invs).map(function(k){return D.invs[k]}).sort(function(a,b){return b.created-a.created});
+  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Todos los inventarios ('+L.length+')</h3>';
+  if(!L.length)h+='<p class="muted" style="margin:6px 0 0">Todavía no hay inventarios.</p>';
+  L.forEach(function(i){var s=D.stores[i.storeId]||{name:''},done=Object.keys(i.counts||{}).length;
+    h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+' · '+dstr(i.created)+(i.createdBy?' · creado por '+esc(i.createdBy):'')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">Abrir</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
+  });
+  return h+'</div>';
+}
+function membersHTML(){
+  var h='';
+  if(OWNER)h+='<div class="inv"><div><b>'+esc(ME)+'</b> <span class="chip acc">Administrador principal</span><div class="muted">Eres tú. Tienes acceso a todo.</div></div></div>';
+  var L=(MEMBERS||[]).filter(function(m){return !(OWNER&&m.id===ME)}).sort(function(a,b){return a.id<b.id?-1:1});
+  L.forEach(function(m){var adm=m.data.role==='admin',self=m.id===ME;
+    h+='<div class="inv"><div><b>'+esc(m.id)+'</b> '+(adm?'<span class="chip acc">Administrador</span>':'<span class="chip">Usuario</span>')+'<div class="muted">'+(m.data.addedAt?'Con acceso desde el '+dstr(m.data.addedAt):'')+(self?' · eres tú':'')+'</div></div>'+(self?'':'<div class="seg"><button data-a="mrole" data-e="'+esc(m.id)+'" aria-pressed="false">'+(adm?'Dejar como usuario':'Hacer administrador')+'</button><button data-a="mdel" data-e="'+esc(m.id)+'" aria-pressed="false">Quitar acceso</button></div>')+'</div>';
+  });
+  if(!L.length)h+='<p class="muted" style="margin:8px 0 0">Todavía no le das acceso a nadie más.</p>';
+  return h;
+}
+function loadMembers(){
+  window.LubDB.list('members').then(function(L){MEMBERS=L;var el=$('#mlist');if(el)el.innerHTML=membersHTML()},
+    function(e){var el=$('#mlist');if(el)el.innerHTML='<p class="neg">No se pudo cargar la lista de usuarios ('+esc(e&&e.code||'error')+').</p>'});
+}
+
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
+var JUST_CREATED=false;
 function gateScreen(msg,show,keep){
-  var a=document.getElementById('app');
+  var a=document.getElementById('app');$('#tabbar').hidden=true;
   var em=(keep&&keep.e)||'';
-  a.innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">Para entrar, inicia sesi\u00f3n con tu correo y tu clave. Si es tu primera vez, escribe tu correo, elige una clave y toca \u201cCrear usuario\u201d.</p></div>'
+  a.innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">Para entrar, inicia sesión con tu correo y tu clave. Si es tu primera vez, escribe tu correo, elige una clave y toca “Crear usuario”.</p></div>'
     +(msg?'<p class="sub" id="gmsg" style="text-align:center;color:'+(keep&&keep.ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
-    +(show?'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto"><input id="ge" type="email" autocomplete="username" placeholder="Correo" value="'+em.replace(/"/g,'')+'" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><input id="gp" type="password" autocomplete="current-password" placeholder="Clave (m\u00ednimo 8 caracteres)" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><button class="btn pri" id="gin">Iniciar sesi\u00f3n</button><button class="btn" id="gcr">Crear usuario</button><button class="linkbtn" id="grs">Olvid\u00e9 mi contrase\u00f1a</button></div>':'');
+    +(show?'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto"><input id="ge" type="email" autocomplete="username" placeholder="Correo" value="'+em.replace(/"/g,'')+'" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><input id="gp" type="password" autocomplete="current-password" placeholder="Clave (mínimo 8 caracteres)" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><button class="btn pri" id="gin">Iniciar sesión</button><button class="btn" id="gcr">Crear usuario</button><button class="linkbtn" id="grs">Olvidé mi contraseña</button></div>':'');
   if(!show)return;
   function val(){return{e:document.getElementById('ge').value.trim().toLowerCase(),p:document.getElementById('gp').value}}
-  function allowed(e){return sha(e).then(function(h){return OK_HASH.indexOf(h)>=0})}
   function fail(err,e){
-    var c=err&&err.code,m='No se pudo completar. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.';
-    if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')m='Correo o clave incorrectos. Si es tu primera vez, toca \u201cCrear usuario\u201d.';
-    else if(c==='auth/email-already-in-use')m='Ese correo ya tiene usuario. Toca \u201cIniciar sesi\u00f3n\u201d, o \u201cOlvid\u00e9 mi contrase\u00f1a\u201d si no la recuerdas.';
+    var c=err&&err.code,m='No se pudo completar. Revisa tu conexión e inténtalo de nuevo.';
+    if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')m='Correo o clave incorrectos. Si es tu primera vez, toca “Crear usuario”.';
+    else if(c==='auth/email-already-in-use')m='Ese correo ya tiene usuario. Toca “Iniciar sesión”, o “Olvidé mi contraseña” si no la recuerdas.';
     else if(c==='auth/weak-password')m='La clave es muy corta. Usa al menos 8 caracteres.';
-    else if(c==='auth/invalid-email')m='El correo no es v\u00e1lido.';
+    else if(c==='auth/invalid-email')m='El correo no es válido.';
     else if(c==='auth/too-many-requests')m='Demasiados intentos. Espera unos minutos y vuelve a intentar.';
     gateScreen(m,true,{e:e});
   }
   function run(kind){
     var v=val();
     if(!v.e){gateScreen('Escribe tu correo.',true,{e:v.e});return}
-    allowed(v.e).then(function(ok){
-      if(!ok){gateScreen('Ese correo no tiene acceso a esta app.',true,{e:v.e});return}
-      if(kind==='reset'){window.LubAuth.reset(v.e).then(function(){gateScreen('Te enviamos un correo para elegir una clave nueva. Revisa tambi\u00e9n la carpeta de spam.',true,{e:v.e,ok:1})},function(er){fail(er,v.e)});return}
-      if(v.p.length<8){gateScreen('La clave debe tener al menos 8 caracteres.',true,{e:v.e});return}
-      var btns=document.querySelectorAll('#gin,#gcr,#grs');for(var i=0;i<btns.length;i++)btns[i].disabled=true;
-      window.LubAuth[kind==='create'?'create':'signIn'](v.e,v.p).catch(function(er){fail(er,v.e)});
-    });
+    if(kind==='reset'){window.LubAuth.reset(v.e).then(function(){gateScreen('Si ese correo tiene usuario, te enviamos un correo para elegir una clave nueva. Revisa también la carpeta de spam.',true,{e:v.e,ok:1})},function(er){fail(er,v.e)});return}
+    if(v.p.length<8){gateScreen('La clave debe tener al menos 8 caracteres.',true,{e:v.e});return}
+    var btns=document.querySelectorAll('#gin,#gcr,#grs');for(var i=0;i<btns.length;i++)btns[i].disabled=true;
+    JUST_CREATED=kind==='create';
+    window.LubAuth[kind==='create'?'create':'signIn'](v.e,v.p).catch(function(er){JUST_CREATED=false;fail(er,v.e)});
   }
   document.getElementById('gin').onclick=function(){run('in')};
   document.getElementById('gcr').onclick=function(){run('create')};
   document.getElementById('grs').onclick=function(){run('reset')};
 }
+function verifyScreen(u,msg,ok){
+  var a=document.getElementById('app');$('#tabbar').hidden=true;
+  var e=esc((u.email||'').toLowerCase());
+  a.innerHTML='<div class="head" style="text-align:center"><h1>Confirma tu correo</h1><p class="sub">'+(JUST_CREATED?'Te enviamos un correo a <b>'+e+'</b>. Abre el enlace que trae y después vuelve aquí y toca “Ya confirmé mi correo”.':'Para proteger los datos, primero confirma tu correo <b>'+e+'</b>. Toca “Enviarme el correo”, abre el enlace que te llega y después vuelve aquí y toca “Ya confirmé mi correo”.')+' Revisa también la carpeta de spam.</p></div>'
+    +(msg?'<p class="sub" style="text-align:center;color:'+(ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
+    +'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto"><button class="btn pri" id="vok">Ya confirmé mi correo</button><button class="btn" id="vsend">'+(JUST_CREATED?'Reenviar el correo':'Enviarme el correo')+'</button><button class="linkbtn" id="vout">Cerrar sesión</button></div>';
+  document.getElementById('vok').onclick=function(){this.disabled=true;window.LubAuth.reload().then(function(n){if(n&&n.emailVerified)enter(n);else verifyScreen(u,'Todavía no aparece confirmado. Abre el enlace del correo y vuelve a intentar.')},function(){verifyScreen(u,'No se pudo revisar. Revisa tu conexión.')})};
+  document.getElementById('vsend').onclick=function(){this.disabled=true;window.LubAuth.verify().then(function(){JUST_CREATED=true;verifyScreen(u,'Listo, te enviamos el correo.',true)},function(er){verifyScreen(u,er&&er.code==='auth/too-many-requests'?'Ya enviamos varios correos. Espera unos minutos.':'No se pudo enviar. Revisa tu conexión.')})};
+  document.getElementById('vout').onclick=function(){window.LubAuth.signOut()};
+}
+var GATE={started:false,deny:'',start:null};
+function enter(u){
+  var e=(u.email||'').toLowerCase();
+  sha(e).then(function(h){
+    var own=h===OWNER_HASH;
+    (own?Promise.resolve({role:'admin'}):window.LubDB.get('members',e)).then(function(m){
+      if(!m){GATE.deny='Ese correo todavía no tiene acceso. Pídele al administrador que lo agregue en Administración.';window.LubAuth.signOut();return}
+      ME=e;OWNER=own;ADMIN=own||m.role==='admin';
+      if(!GATE.started){GATE.started=true;startCloud(GATE.start)}
+    },function(er){
+      if(er&&/permission-denied/.test(er.code||'')){GATE.deny='Ese correo todavía no tiene acceso. Pídele al administrador que lo agregue en Administración.';window.LubAuth.signOut();return}
+      document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">No se pudo revisar tu acceso. Revisa tu conexión.</p></div><div class="card" style="max-width:380px;margin:0 auto;display:grid"><button class="btn pri" id="vretry">Reintentar</button></div>';
+      document.getElementById('vretry').onclick=function(){enter(u)};
+    });
+  });
+}
 function gate(start){
-  if(!window.LubAuth){gateScreen('No se pudo cargar el inicio de sesi\u00f3n. Recarga la p\u00e1gina.',false);return}
-  var started=false,deny='';
+  if(!window.LubAuth||!window.LubDB){gateScreen('No se pudo cargar el inicio de sesión. Recarga la página.',false);return}
+  GATE.start=start;
   gateScreen('',false);
   window.LubAuth.onChange(function(u){
-    if(!u){started=false;gateScreen(deny,true);deny='';return}
-    sha((u.email||'').toLowerCase()).then(function(h){
-      if(OK_HASH.indexOf(h)<0){
-        deny='Ese correo no tiene acceso a esta app.';
-        window.LubAuth.signOut();
-        return;
-      }
-      if(!started){started=true;start()}
-    });
+    if(!u){stopCloud();GATE.started=false;gateScreen(GATE.deny,true);GATE.deny='';return}
+    if(!u.emailVerified){verifyScreen(u);return}
+    enter(u);
   });
 }
 gate(render);
