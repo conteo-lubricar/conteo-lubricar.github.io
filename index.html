@@ -91,6 +91,9 @@ h1,h2,h3{margin:0}
 .galert{margin:0;padding:10px 12px;border-radius:10px;font-size:13.5px;text-align:center;background:var(--bad-soft);color:var(--bad);border:1px solid rgba(248,113,113,.35)}
 .galert.ok{background:var(--ok-soft);color:var(--ok);border-color:rgba(95,210,143,.35)}
 .gbox .linkbtn{justify-self:center}
+.greq{list-style:none;margin:-6px 0 0;padding:0;display:grid;gap:3px;font-size:12.5px;color:var(--muted)}
+.greq li:before{content:"○";display:inline-block;width:18px;color:var(--muted)}
+.greq li.ok{color:var(--ok)}.greq li.ok:before{content:"✓";color:var(--ok)}
 .linkbtn{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:6px 4px;min-height:36px;text-decoration:underline}
 .chip{display:inline-block;font:600 12px/1 var(--f-body);padding:5px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);white-space:nowrap}
 .chip.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
@@ -1135,6 +1138,7 @@ function loadMembers(){
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
 var JUST_CREATED=false;
 var GMODE='in';
+function pwRules(p){return {len:p.length>=8,up:/[A-ZÁÉÍÓÚÑÜ]/.test(p),sp:/[^A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü\s]/.test(p)}}
 function gateScreen(msg,show,keep){
   var a=document.getElementById('app');$('#tabbar').hidden=true;
   if(keep&&keep.m)GMODE=keep.m;
@@ -1146,19 +1150,20 @@ function gateScreen(msg,show,keep){
     +(show?'<div class="gbox gcard'+(keep&&keep.anim?' gin-'+(cr?'r':'l'):'')+'" id="gcard">'
       +'<p class="gtitle">'+(cr?'Nuevo <i>usuario</i>':'Bienvenido a <i>Lubricar</i>')+'</p>'
       +(msg?'<p class="galert'+(keep&&keep.ok?' ok':'')+'" id="gmsg" role="alert">'+msg+'</p>':'')
-      +(cr?inp('ge','email','username','Correo','nombre@correo.cl',em)+inp('ge2','email','off','Repite tu correo','nombre@correo.cl','')+inp('gp','password','new-password','Contraseña','Mínimo 8 caracteres','')+inp('gp2','password','new-password','Repite tu contraseña','Escríbela otra vez','')
+      +(cr?inp('ge','email','username','Correo','nombre@correo.cl',em)+inp('ge2','email','off','Repite tu correo','nombre@correo.cl','')+inp('gp','password','new-password','Contraseña','Tu nueva contraseña','')+'<ul class="greq" id="greq"><li data-r="len">Al menos 8 caracteres</li><li data-r="up">Al menos 1 mayúscula</li><li data-r="sp">Al menos 1 caracter especial, como ! ? # $ * -</li></ul>'+inp('gp2','password','new-password','Repite tu contraseña','Escríbela otra vez','')
           +'<button class="btn pri" id="gcr">Crear usuario</button><button class="linkbtn" id="gsw">Ya tengo usuario, iniciar sesión</button>'
         :inp('ge','email','username','Correo','nombre@correo.cl',em)+inp('gp','password','current-password','Contraseña','Tu contraseña','')
           +'<button class="btn pri" id="gin">Iniciar sesión</button><button class="linkbtn" id="grs">Olvidé mi contraseña</button><div class="gsep">¿Primera vez en la app?</div><button class="btn gout" id="gsw">Crear usuario</button>')
       +'</div>':(msg?'<p class="sub" id="gmsg" style="text-align:center;color:'+(keep&&keep.ok?'var(--ok)':'var(--bad)')+'">'+msg+'</p>':''));
   if(!show)return;
+  var gq=document.getElementById('greq'),gpi=document.getElementById('gp');if(gq&&gpi){gpi.addEventListener('input',function(){var r=pwRules(gpi.value);Array.prototype.forEach.call(gq.children,function(li){li.classList.toggle('ok',!!r[li.getAttribute('data-r')])})})}
   Array.prototype.forEach.call(a.querySelectorAll('.geye'),function(b){b.onclick=function(){var i=document.getElementById(b.getAttribute('data-for')),sh=i.type==='password';i.type=sh?'text':'password';b.setAttribute('aria-label',sh?'Ocultar contraseña':'Mostrar contraseña');b.style.color=sh?'var(--accent)':''}});
   function v(id){var e=document.getElementById(id);return e?e.value:''}
   function fail(err,e){
     var c=err&&err.code,m='No se pudo completar. Revisa tu conexión e inténtalo de nuevo.',mode=GMODE;
     if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')m='Correo o contraseña incorrectos. Si es tu primera vez, toca “Crear usuario”.';
     else if(c==='auth/email-already-in-use'){m='Ese correo ya tiene usuario. Inicia sesión, o toca “Olvidé mi contraseña” si no la recuerdas.';mode='in'}
-    else if(c==='auth/weak-password')m='La contraseña es muy corta. Usa al menos 8 caracteres.';
+    else if(c==='auth/weak-password'||c==='auth/password-does-not-meet-requirements')m='La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 caracter especial.';
     else if(c==='auth/invalid-email')m='El correo no es válido.';
     else if(c==='auth/too-many-requests')m='Demasiados intentos. Espera unos minutos y vuelve a intentar.';
     gateScreen(m,true,{e:e,m:mode});
@@ -1175,7 +1180,7 @@ function gateScreen(msg,show,keep){
     if(kind==='reset'){busy('grs','Enviando el correo…');window.LubAuth.reset(e).then(function(){gateScreen('Si ese correo tiene usuario, te enviamos un correo para elegir una contraseña nueva. Si no lo ves, revisa la carpeta de spam o correo no deseado.',true,{e:e,ok:1})},function(er){fail(er,e)});return}
     if(kind==='create'){
       if(v('ge2').trim().toLowerCase()!==e){again('Los dos correos no coinciden. Escríbelos de nuevo.',e);return}
-      if(p.length<8){again('La contraseña debe tener al menos 8 caracteres.',e);return}
+      var pr=pwRules(p);if(!pr.len||!pr.up||!pr.sp){again('La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 caracter especial (por ejemplo ! ? # $ * -).',e);return}
       if(v('gp2')!==p){again('Las dos contraseñas no coinciden. Escríbelas de nuevo.',e);return}
     }else if(!p){again('Escribe tu contraseña.',e);return}
     busy(kind==='create'?'gcr':'gin',kind==='create'?'Creando tu usuario…':'Iniciando sesión…');
