@@ -263,6 +263,11 @@ tr.nfrow td{background:var(--bad-soft)}
 .umenu .pwform{display:grid;gap:12px}
 .umenu .pwform .gwrap input{background:#0f1d2c}
 .umenu .pwmsg{margin:0;font-size:13.5px}
+/* Tamaño a la medida de la pantalla: el iPhone acerca la pantalla al tocar un campo con letra menor a 16 px */
+input[type=text],input[type=email],input[type=password],input[type=search],input[type=number],select,textarea,.gwrap input{font-size:16px}
+.stp input{font-size:20px}
+body{overflow-x:clip}
+img,svg,video{max-width:100%}
 </style>
 
 <div class="top"><div class="in"><a class="logo" href="./" aria-label="Lubricar, inicio"><img src="logo-lubricar.png" alt="Lubricar" width="126" height="40"></a><span>Conteo de inventario</span><button class="mbtn" id="mbtn" type="button" hidden aria-label="Abrir menú" aria-expanded="false" aria-controls="umenu"><i></i><i></i><i></i></button></div></div>
@@ -964,7 +969,7 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el archivo xlsx de stock que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock del ERP (xlsx descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".xlsx,.xls,.csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></p>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el archivo xlsx de stock que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock del ERP (xlsx descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".xlsx,.xls,.csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></p>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
    function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)}});
   async function go(o,demo){
