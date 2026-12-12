@@ -57,6 +57,11 @@ h1,h2,h3{margin:0}
 .btn.back:hover{background:var(--accent-soft);border-color:var(--accent)}
 .btn.sm{min-height:34px;padding:5px 10px;font-size:13px}
 .btn[disabled]{opacity:.5;cursor:not-allowed}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.busy[disabled]{opacity:1;cursor:wait}
+.busymsg{text-align:center;margin:2px 0 0;font-weight:600;color:var(--accent);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
 .linkbtn{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:6px 4px;min-height:36px;text-decoration:underline}
 .chip{display:inline-block;font:600 12px/1 var(--f-body);padding:5px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--muted);white-space:nowrap}
 .chip.ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
@@ -1059,7 +1064,7 @@ function stopCloud(){
 function startCloud(done){
   CLOUD=true;
   $('#tabbar').hidden=true;
-  document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">Cargando los inventarios…</p></div>';
+  document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub"><span class="spin" aria-hidden="true"></span>Cargando los inventarios…</p></div>';
   var gotS=false,gotI=false,fired=false;
   function go(){if(fired)return;fired=true;STARTED=true;done()}
   CHECK=function(){if(gotS&&gotI&&!Object.keys(LOADING).length)go()};
@@ -1117,12 +1122,17 @@ function gateScreen(msg,show,keep){
     else if(c==='auth/too-many-requests')m='Demasiados intentos. Espera unos minutos y vuelve a intentar.';
     gateScreen(m,true,{e:e});
   }
+  function busy(id,label){
+    var all=document.querySelectorAll('#ge,#gp,#gin,#gcr,#grs');for(var i=0;i<all.length;i++)all[i].disabled=true;
+    var b=document.getElementById(id);b.classList.add('busy');b.innerHTML='<span class="spin" aria-hidden="true"></span>'+label;
+    var m=document.createElement('p');m.className='busymsg';m.setAttribute('role','status');m.textContent='Un momento, esto toma unos segundos.';b.parentNode.appendChild(m);
+  }
   function run(kind){
     var v=val();
     if(!v.e){gateScreen('Escribe tu correo.',true,{e:v.e});return}
-    if(kind==='reset'){window.LubAuth.reset(v.e).then(function(){gateScreen('Si ese correo tiene usuario, te enviamos un correo para elegir una clave nueva. Revisa también la carpeta de spam.',true,{e:v.e,ok:1})},function(er){fail(er,v.e)});return}
+    if(kind==='reset'){busy('grs','Enviando el correo\u2026');window.LubAuth.reset(v.e).then(function(){gateScreen('Si ese correo tiene usuario, te enviamos un correo para elegir una clave nueva. Revisa también la carpeta de spam.',true,{e:v.e,ok:1})},function(er){fail(er,v.e)});return}
     if(v.p.length<8){gateScreen('La clave debe tener al menos 8 caracteres.',true,{e:v.e});return}
-    var btns=document.querySelectorAll('#gin,#gcr,#grs');for(var i=0;i<btns.length;i++)btns[i].disabled=true;
+    busy(kind==='create'?'gcr':'gin',kind==='create'?'Creando tu usuario\u2026':'Iniciando sesi\u00f3n\u2026');
     JUST_CREATED=kind==='create';
     window.LubAuth[kind==='create'?'create':'signIn'](v.e,v.p).catch(function(er){JUST_CREATED=false;fail(er,v.e)});
   }
@@ -1136,13 +1146,14 @@ function verifyScreen(u,msg,ok){
   a.innerHTML='<div class="head" style="text-align:center"><h1>Confirma tu correo</h1><p class="sub">'+(JUST_CREATED?'Te enviamos un correo a <b>'+e+'</b>. Abre el enlace que trae y después vuelve aquí y toca “Ya confirmé mi correo”.':'Para proteger los datos, primero confirma tu correo <b>'+e+'</b>. Toca “Enviarme el correo”, abre el enlace que te llega y después vuelve aquí y toca “Ya confirmé mi correo”.')+' Revisa también la carpeta de spam.</p></div>'
     +(msg?'<p class="sub" style="text-align:center;color:'+(ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
     +'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto"><button class="btn pri" id="vok">Ya confirmé mi correo</button><button class="btn" id="vsend">'+(JUST_CREATED?'Reenviar el correo':'Enviarme el correo')+'</button><button class="linkbtn" id="vout">Cerrar sesión</button></div>';
-  document.getElementById('vok').onclick=function(){this.disabled=true;window.LubAuth.reload().then(function(n){if(n&&n.emailVerified)enter(n);else verifyScreen(u,'Todavía no aparece confirmado. Abre el enlace del correo y vuelve a intentar.')},function(){verifyScreen(u,'No se pudo revisar. Revisa tu conexión.')})};
-  document.getElementById('vsend').onclick=function(){this.disabled=true;window.LubAuth.verify().then(function(){JUST_CREATED=true;verifyScreen(u,'Listo, te enviamos el correo.',true)},function(er){verifyScreen(u,er&&er.code==='auth/too-many-requests'?'Ya enviamos varios correos. Espera unos minutos.':'No se pudo enviar. Revisa tu conexión.')})};
+  document.getElementById('vok').onclick=function(){this.disabled=true;this.classList.add('busy');this.innerHTML='<span class="spin" aria-hidden="true"></span>Revisando\u2026';window.LubAuth.reload().then(function(n){if(n&&n.emailVerified)enter(n);else verifyScreen(u,'Todavía no aparece confirmado. Abre el enlace del correo y vuelve a intentar.')},function(){verifyScreen(u,'No se pudo revisar. Revisa tu conexión.')})};
+  document.getElementById('vsend').onclick=function(){this.disabled=true;this.classList.add('busy');this.innerHTML='<span class="spin" aria-hidden="true"></span>Enviando el correo\u2026';window.LubAuth.verify().then(function(){JUST_CREATED=true;verifyScreen(u,'Listo, te enviamos el correo.',true)},function(er){verifyScreen(u,er&&er.code==='auth/too-many-requests'?'Ya enviamos varios correos. Espera unos minutos.':'No se pudo enviar. Revisa tu conexión.')})};
   document.getElementById('vout').onclick=function(){window.LubAuth.signOut()};
 }
 var GATE={started:false,deny:'',start:null};
 function enter(u){
   var e=(u.email||'').toLowerCase();
+  if(!document.querySelector('.busymsg'))document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub"><span class="spin" aria-hidden="true"></span>Revisando tu acceso\u2026</p></div>';
   sha(e).then(function(h){
     var own=h===OWNER_HASH;
     (own?Promise.resolve({role:'admin'}):window.LubDB.get('members',e)).then(function(m){
