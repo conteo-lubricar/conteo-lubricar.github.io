@@ -231,9 +231,34 @@ tr.nfrow td{background:var(--bad-soft)}
   .store:hover{background:var(--soft);border-color:var(--accent)}
   .linkbtn:hover{filter:brightness(1.15)}
 }
+.mbtn{margin-left:auto;flex:none;width:44px;height:44px;display:grid;align-content:center;gap:5px;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer}
+.mbtn i{display:block;height:2px;border-radius:2px;background:#fff;transition:transform .2s,opacity .2s}
+.mbtn:hover{border-color:var(--accent)}
+.mbtn[aria-expanded=true] i:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.mbtn[aria-expanded=true] i:nth-child(2){opacity:0}
+.mbtn[aria-expanded=true] i:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.mback{position:fixed;inset:0;background:rgba(5,10,18,.55);z-index:60;opacity:0;transition:opacity .2s}
+.mback.on{opacity:1}
+.umenu{position:fixed;top:0;right:0;bottom:0;width:min(320px,86vw);z-index:61;background:linear-gradient(180deg,#1b3047 0%,#132235 100%);border-left:4px solid var(--brand);box-shadow:-18px 0 40px rgba(0,0,0,.4);padding:18px 18px 22px;display:flex;flex-direction:column;gap:16px;transform:translateX(100%);transition:transform .22s ease;overflow-y:auto}
+.umenu.on{transform:none}
+.umenu .mhead{display:flex;align-items:center;justify-content:space-between}
+.umenu .mhead b{font:700 20px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:#fff}
+.umenu .mclose{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.umenu .muser{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:#0f1d2c;border:1px solid var(--line)}
+.umenu .mav{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font:700 20px/1 var(--f-display);text-transform:uppercase}
+.umenu .mlab{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.umenu .mmail{font-weight:600;word-break:break-all}
+.umenu .mrole{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.umenu .mitem{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.umenu .mitem:hover{border-color:var(--accent);background:var(--accent-soft)}
+.umenu .mitem.out{color:var(--bad);border-color:rgba(248,113,113,.45);margin-top:auto}
+.umenu .mitem.out:hover{background:var(--bad-soft)}
+.umenu .mitem svg{width:18px;height:18px;flex:none}
+@media (prefers-reduced-motion:reduce){.umenu,.mback,.mbtn i{transition:none}}
 </style>
 
-<div class="top"><div class="in"><a class="logo" href="./" aria-label="Lubricar, inicio"><img src="logo-lubricar.png" alt="Lubricar" width="126" height="40"></a><span>Conteo de inventario</span></div></div>
+<div class="top"><div class="in"><a class="logo" href="./" aria-label="Lubricar, inicio"><img src="logo-lubricar.png" alt="Lubricar" width="126" height="40"></a><span>Conteo de inventario</span><button class="mbtn" id="mbtn" type="button" hidden aria-label="Abrir menú" aria-expanded="false" aria-controls="umenu"><i></i><i></i><i></i></button></div></div>
+<div class="mback" id="mback" hidden></div><aside class="umenu" id="umenu" hidden aria-label="Menú de usuario"></aside>
 <div class="app" id="app"></div>
 <div class="tabbar" id="tabbar" hidden><div class="in" role="tablist"></div></div>
 <div id="layer"></div>
@@ -591,7 +616,31 @@ function confirmBox(title,msg,label,fn,cls){
 }
 
 /* ---------- pantallas ---------- */
-function render(){
+function menuSync(){var b=document.getElementById('mbtn');if(!b)return;b.hidden=!ME;if(!ME)menuClose(true)}
+function menuOpen(){
+  var m=document.getElementById('umenu'),k=document.getElementById('mback'),b=document.getElementById('mbtn');if(!ME)return;
+  var ic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  m.innerHTML='<div class="mhead"><b>Mi cuenta</b><button class="mclose" type="button" id="mclose" aria-label="Cerrar menú">\u00d7</button></div>'
+   +'<div class="muser"><span class="mav" aria-hidden="true">'+esc(ME.charAt(0))+'</span><div><div class="mlab">Usuario</div><div class="mmail">'+esc(ME)+'</div><span class="mrole">'+(ADMIN?'Administrador':'Usuario')+'</span></div></div>'
+   +(ADMIN?'<button class="mitem" type="button" data-a="admin">'+ic+'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Administraci\u00f3n</button>':'')
+   +'<button class="mitem out" type="button" data-a="logout">'+ic+'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesi\u00f3n</button>';
+  m.hidden=false;k.hidden=false;b.setAttribute('aria-expanded','true');b.setAttribute('aria-label','Cerrar menú');
+  setTimeout(function(){m.classList.add('on');k.classList.add('on')},10);
+  document.getElementById('mclose').onclick=function(){menuClose()};
+  setTimeout(function(){var c=document.getElementById('mclose');if(c)c.focus()},60);
+}
+function menuClose(now){
+  var m=document.getElementById('umenu'),k=document.getElementById('mback'),b=document.getElementById('mbtn');if(!m||m.hidden)return;
+  m.classList.remove('on');k.classList.remove('on');b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Abrir menú');
+  if(now){m.hidden=true;k.hidden=true}else setTimeout(function(){if(!m.classList.contains('on')){m.hidden=true;k.hidden=true}},230);
+}
+(function(){var b=document.getElementById('mbtn'),k=document.getElementById('mback'),m=document.getElementById('umenu');
+  b.onclick=function(){if(m.hidden)menuOpen();else menuClose()};
+  k.onclick=function(){menuClose()};
+  m.addEventListener('click',function(e){if(e.target.closest('[data-a]'))menuClose(true)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!m.hidden){menuClose();b.focus()}});
+})();
+function render(){menuSync();
   var app=$('#app'),tb=$('#tabbar');
   if(U.view==='home'){tb.hidden=true;app.innerHTML=homeHTML();return}
   if(U.view==='store'){tb.hidden=true;app.innerHTML=storeHTML();return}
@@ -603,7 +652,7 @@ function render(){
 }
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
-  var h='<header class="head"><h1>Conteo de inventario</h1><p class="sub" style="display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap">Sesi\u00f3n: '+esc(ME)+(ADMIN?' <button class="linkbtn" data-a="admin">Administraci\u00f3n</button>':'')+' <button class="linkbtn" data-a="logout">Cerrar sesi\u00f3n</button></p></header>'+tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
+  var h='<header class="head"><h1>Conteo de inventario</h1></header>'+tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
   if(open.length){
     h+='<div class="card"><b>Conteos en curso</b>';
     open.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
@@ -1090,7 +1139,7 @@ function cloudFail(e){
 }
 function stopCloud(){
   clearTimeout(saveT);UNSUB.forEach(function(f){try{f()}catch(e){}});UNSUB=[];
-  CLOUD=false;STARTED=false;SYN={};STORES_SYN=null;STORES_READY=false;LOADING={};PEND={};MEMBERS=null;ME='';ADMIN=false;OWNER=false;
+  CLOUD=false;STARTED=false;SYN={};STORES_SYN=null;STORES_READY=false;LOADING={};PEND={};MEMBERS=null;ME='';ADMIN=false;OWNER=false;menuSync();
   D=fresh();U.view='home';U.invId=null;METAID=null;
 }
 function startCloud(done){
