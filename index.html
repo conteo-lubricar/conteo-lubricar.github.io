@@ -1192,7 +1192,9 @@ function later(){
   },250);
 }
 function cloudFail(e){
-  if(e&&/permission-denied/.test(e.code||'')){stopCloud();window.LubAuth.signOut();return}
+  if(e&&/permission-denied/.test(e.code||'')){var u=window.LubAuth.user();stopCloud();GATE.started=false;
+    if(!u||++PERMN>2){window.LubAuth.signOut();return}
+    u.getIdToken(true).then(function(){enter(u)},function(){window.LubAuth.signOut()});return}
   toast('Sin conexión con la base de datos. Los conteos se guardan en este teléfono y se suben al volver la conexión.');
 }
 function stopCloud(){
@@ -1252,22 +1254,27 @@ function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t
 var JUST_CREATED=false;
 var GMODE='in';
 function pwRules(p){return {len:p.length>=8,up:/[A-ZÁÉÍÓÚÑÜ]/.test(p),sp:/[^A-Za-z0-9ÁÉÍÓÚÑÜáéíóúñü\s]/.test(p)}}
+function lastEmail(){try{return localStorage.getItem('lub_email')||''}catch(x){return ''}}
+function keepLogin(e,p){
+  try{localStorage.setItem('lub_email',e)}catch(x){}
+  try{if(window.PasswordCredential&&navigator.credentials&&navigator.credentials.store)navigator.credentials.store(new PasswordCredential({id:e,password:p,name:e})).catch(function(){})}catch(x){}
+}
 function gateScreen(msg,show,keep){
   var a=document.getElementById('app');$('#tabbar').hidden=true;
   if(keep&&keep.m)GMODE=keep.m;
-  var cr=GMODE==='create',em=((keep&&keep.e)||'').replace(/"/g,'');
+  var cr=GMODE==='create',em=((keep&&keep.e)||(cr?'':lastEmail())||'').replace(/"/g,'');
   var IC={mail:'<svg class="gic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',lock:'<svg class="gic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'};
   var EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   function inp(id,type,ac,lab,ph,val){var pw=type==='password';return '<div class="gfield"><label for="'+id+'">'+lab+'</label><div class="gwrap"><input id="'+id+'" type="'+type+'" autocomplete="'+ac+'" placeholder="'+ph+'"'+(val?' value="'+val+'"':'')+'>'+(pw?IC.lock+'<button type="button" class="geye" data-for="'+id+'" aria-label="Mostrar contraseña">'+EYE+'</button>':IC.mail)+'</div></div>'}
   a.innerHTML='<div class="head" style="text-align:center"><h1>'+(cr?'Crear usuario':'Conteo de inventario')+'</h1><p class="sub">'+(cr?'Escribe tu correo y elige una contraseña, cada uno dos veces. Después te enviamos un correo para confirmar tu dirección.':'Inicia sesión con tu correo y tu contraseña.')+'</p></div>'
-    +(show?'<div class="gbox gcard'+(keep&&keep.anim?' gin-'+(cr?'r':'l'):'')+'" id="gcard">'
+    +(show?'<form class="gbox gcard'+(keep&&keep.anim?' gin-'+(cr?'r':'l'):'')+'" id="gcard" method="post" action="#" novalidate autocomplete="on">'
       +'<p class="gtitle">'+(cr?'Nuevo <i>usuario</i>':'Bienvenido a <i>Lubricar</i>')+'</p>'
       +(msg?'<p class="galert'+(keep&&keep.ok?' ok':'')+'" id="gmsg" role="alert">'+msg+'</p>':'')
       +(cr?inp('ge','email','username','Correo','nombre@correo.cl',em)+inp('ge2','email','off','Repite tu correo','nombre@correo.cl','')+inp('gp','password','new-password','Contraseña','Tu nueva contraseña','')+'<ul class="greq" id="greq"><li data-r="len">Al menos 8 caracteres</li><li data-r="up">Al menos 1 mayúscula</li><li data-r="sp">Al menos 1 caracter especial, como ! ? # $ * -</li></ul>'+inp('gp2','password','new-password','Repite tu contraseña','Escríbela otra vez','')
-          +'<button class="btn pri" id="gcr">Crear usuario</button><button class="linkbtn" id="gsw">Ya tengo usuario, iniciar sesión</button>'
+          +'<button class="btn pri" id="gcr">Crear usuario</button><button type="button" class="linkbtn" id="gsw">Ya tengo usuario, iniciar sesión</button>'
         :inp('ge','email','username','Correo','nombre@correo.cl',em)+inp('gp','password','current-password','Contraseña','Tu contraseña','')
-          +'<button class="btn pri" id="gin">Iniciar sesión</button><button class="linkbtn" id="grs">Olvidé mi contraseña</button><div class="gsep">¿Primera vez en la app?</div><button class="btn gout" id="gsw">Crear usuario</button>')
-      +'</div>':(msg?'<p class="sub" id="gmsg" style="text-align:center;color:'+(keep&&keep.ok?'var(--ok)':'var(--bad)')+'">'+msg+'</p>':''));
+          +'<button class="btn pri" id="gin">Iniciar sesión</button><button type="button" class="linkbtn" id="grs">Olvidé mi contraseña</button><div class="gsep">¿Primera vez en la app?</div><button type="button" class="btn gout" id="gsw">Crear usuario</button>')
+      +'</form>':(msg?'<p class="sub" id="gmsg" style="text-align:center;color:'+(keep&&keep.ok?'var(--ok)':'var(--bad)')+'">'+msg+'</p>':''));
   if(!show)return;
   var gq=document.getElementById('greq'),gpi=document.getElementById('gp');if(gq&&gpi){gpi.addEventListener('input',function(){var r=pwRules(gpi.value);Array.prototype.forEach.call(gq.children,function(li){li.classList.toggle('ok',!!r[li.getAttribute('data-r')])})})}
   Array.prototype.forEach.call(a.querySelectorAll('.geye'),function(b){b.onclick=function(){var i=document.getElementById(b.getAttribute('data-for')),sh=i.type==='password';i.type=sh?'text':'password';b.setAttribute('aria-label',sh?'Ocultar contraseña':'Mostrar contraseña');b.style.color=sh?'var(--accent)':''}});
@@ -1298,14 +1305,12 @@ function gateScreen(msg,show,keep){
     }else if(!p){again('Escribe tu contraseña.',e);return}
     busy(kind==='create'?'gcr':'gin',kind==='create'?'Creando tu usuario…':'Iniciando sesión…');
     JUST_CREATED=kind==='create';
-    window.LubAuth[kind==='create'?'create':'signIn'](e,p).catch(function(er){JUST_CREATED=false;fail(er,e)});
+    window.LubAuth[kind==='create'?'create':'signIn'](e,p).then(function(){keepLogin(e,p)},function(er){JUST_CREATED=false;fail(er,e)});
   }
   var bi=document.getElementById('gin'),bc=document.getElementById('gcr'),br=document.getElementById('grs');
-  if(bi)bi.onclick=function(){run('in')};
-  if(bc)bc.onclick=function(){run('create')};
+  document.getElementById('gcard').addEventListener('submit',function(ev){ev.preventDefault();run(cr?'create':'in')});
   if(br)br.onclick=function(){run('reset')};
   document.getElementById('gsw').onclick=function(){var k={e:v('ge').trim().toLowerCase(),m:cr?'in':'create',anim:true},c=document.getElementById('gcard'),h=a.querySelector('.head');if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches){gateScreen('',true,k);return}c.classList.add(cr?'gout-r':'gout-l');if(h){h.style.transition='opacity .18s';h.style.opacity='0'}setTimeout(function(){gateScreen('',true,k);var h2=a.querySelector('.head');if(h2){h2.style.opacity='0';h2.style.transition='opacity .26s';setTimeout(function(){h2.style.opacity='1'},20)}var f=document.getElementById('ge');if(f&&!('ontouchstart' in window))f.focus()},180)};
-  [].forEach.call(document.querySelectorAll('#app input'),function(x){x.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();run(cr?'create':'in')}})});
 }
 function verifyScreen(u,msg,ok){
   var a=document.getElementById('app');$('#tabbar').hidden=true;
@@ -1317,7 +1322,7 @@ function verifyScreen(u,msg,ok){
   document.getElementById('vsend').onclick=function(){this.disabled=true;this.classList.add('busy');this.innerHTML='<span class="spin" aria-hidden="true"></span>Enviando el correo\u2026';window.LubAuth.verify().then(function(){JUST_CREATED=true;verifyScreen(u,'Listo, te enviamos el correo.',true)},function(er){verifyScreen(u,er&&er.code==='auth/too-many-requests'?'Ya enviamos varios correos. Espera unos minutos.':'No se pudo enviar. Revisa tu conexión.')})};
   document.getElementById('vout').onclick=function(){window.LubAuth.signOut()};
 }
-var GATE={started:false,deny:'',start:null};
+var GATE={started:false,deny:'',start:null},PERMN=0;
 function enter(u){
   var e=(u.email||'').toLowerCase();
   if(!document.querySelector('.busymsg'))document.getElementById('app').innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub"><span class="spin" aria-hidden="true"></span>Revisando tu acceso\u2026</p></div>';
