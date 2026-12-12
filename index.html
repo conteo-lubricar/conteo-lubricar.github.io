@@ -1105,45 +1105,62 @@ function loadMembers(){
 
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
 var JUST_CREATED=false;
+var GMODE='in';
 function gateScreen(msg,show,keep){
   var a=document.getElementById('app');$('#tabbar').hidden=true;
-  var em=(keep&&keep.e)||'';
-  a.innerHTML='<div class="head" style="text-align:center"><h1>Conteo de inventario</h1><p class="sub">Para entrar, inicia sesión con tu correo y tu clave. Si es tu primera vez, escribe tu correo, elige una clave y toca “Crear usuario”.</p></div>'
+  if(keep&&keep.m)GMODE=keep.m;
+  var cr=GMODE==='create',em=((keep&&keep.e)||'').replace(/"/g,'');
+  var st='min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit';
+  function inp(id,type,ac,ph,val){return '<input id="'+id+'" type="'+type+'" autocomplete="'+ac+'" placeholder="'+ph+'"'+(val?' value="'+val+'"':'')+' style="'+st+'">'}
+  a.innerHTML='<div class="head" style="text-align:center"><h1>'+(cr?'Crear usuario':'Conteo de inventario')+'</h1><p class="sub">'+(cr?'Escribe tu correo y elige una contraseña, cada uno dos veces. Después te enviamos un correo para confirmar tu dirección.':'Inicia sesión con tu correo y tu contraseña.')+'</p></div>'
     +(msg?'<p class="sub" id="gmsg" style="text-align:center;color:'+(keep&&keep.ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
-    +(show?'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto"><input id="ge" type="email" autocomplete="username" placeholder="Correo" value="'+em.replace(/"/g,'')+'" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><input id="gp" type="password" autocomplete="current-password" placeholder="Clave (mínimo 8 caracteres)" style="min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit"><button class="btn pri" id="gin">Iniciar sesión</button><button class="btn" id="gcr">Crear usuario</button><button class="linkbtn" id="grs">Olvidé mi contraseña</button></div>':'');
+    +(show?'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto">'
+      +(cr?inp('ge','email','username','Correo',em)+inp('ge2','email','off','Repite tu correo','')+inp('gp','password','new-password','Contraseña (mínimo 8 caracteres)','')+inp('gp2','password','new-password','Repite tu contraseña','')
+          +'<button class="btn pri" id="gcr">Crear usuario</button><button class="linkbtn" id="gsw">Ya tengo usuario, iniciar sesión</button>'
+        :inp('ge','email','username','Correo',em)+inp('gp','password','current-password','Contraseña','')
+          +'<button class="btn pri" id="gin">Iniciar sesión</button><button class="linkbtn" id="grs">Olvidé mi contraseña</button><p class="muted" style="text-align:center;margin:6px 0 0">¿Primera vez en la app?</p><button class="btn" id="gsw">Crear usuario</button>')
+      +'</div>':'');
   if(!show)return;
-  function val(){return{e:document.getElementById('ge').value.trim().toLowerCase(),p:document.getElementById('gp').value}}
+  function v(id){var e=document.getElementById(id);return e?e.value:''}
   function fail(err,e){
-    var c=err&&err.code,m='No se pudo completar. Revisa tu conexión e inténtalo de nuevo.';
-    if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')m='Correo o clave incorrectos. Si es tu primera vez, toca “Crear usuario”.';
-    else if(c==='auth/email-already-in-use')m='Ese correo ya tiene usuario. Toca “Iniciar sesión”, o “Olvidé mi contraseña” si no la recuerdas.';
-    else if(c==='auth/weak-password')m='La clave es muy corta. Usa al menos 8 caracteres.';
+    var c=err&&err.code,m='No se pudo completar. Revisa tu conexión e inténtalo de nuevo.',mode=GMODE;
+    if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')m='Correo o contraseña incorrectos. Si es tu primera vez, toca “Crear usuario”.';
+    else if(c==='auth/email-already-in-use'){m='Ese correo ya tiene usuario. Inicia sesión, o toca “Olvidé mi contraseña” si no la recuerdas.';mode='in'}
+    else if(c==='auth/weak-password')m='La contraseña es muy corta. Usa al menos 8 caracteres.';
     else if(c==='auth/invalid-email')m='El correo no es válido.';
     else if(c==='auth/too-many-requests')m='Demasiados intentos. Espera unos minutos y vuelve a intentar.';
-    gateScreen(m,true,{e:e});
+    gateScreen(m,true,{e:e,m:mode});
   }
   function busy(id,label){
-    var all=document.querySelectorAll('#ge,#gp,#gin,#gcr,#grs');for(var i=0;i<all.length;i++)all[i].disabled=true;
+    var all=document.querySelectorAll('#app input,#app button');for(var i=0;i<all.length;i++)all[i].disabled=true;
     var b=document.getElementById(id);b.classList.add('busy');b.innerHTML='<span class="spin" aria-hidden="true"></span>'+label;
     var m=document.createElement('p');m.className='busymsg';m.setAttribute('role','status');m.textContent='Un momento, esto toma unos segundos.';b.parentNode.appendChild(m);
   }
+  function again(t,e){gateScreen(t,true,{e:e})}
   function run(kind){
-    var v=val();
-    if(!v.e){gateScreen('Escribe tu correo.',true,{e:v.e});return}
-    if(kind==='reset'){busy('grs','Enviando el correo\u2026');window.LubAuth.reset(v.e).then(function(){gateScreen('Si ese correo tiene usuario, te enviamos un correo para elegir una clave nueva. Revisa también la carpeta de spam.',true,{e:v.e,ok:1})},function(er){fail(er,v.e)});return}
-    if(v.p.length<8){gateScreen('La clave debe tener al menos 8 caracteres.',true,{e:v.e});return}
-    busy(kind==='create'?'gcr':'gin',kind==='create'?'Creando tu usuario\u2026':'Iniciando sesi\u00f3n\u2026');
+    var e=v('ge').trim().toLowerCase(),p=v('gp');
+    if(!e){again('Escribe tu correo.',e);return}
+    if(kind==='reset'){busy('grs','Enviando el correo…');window.LubAuth.reset(e).then(function(){gateScreen('Si ese correo tiene usuario, te enviamos un correo para elegir una contraseña nueva. Si no lo ves, revisa la carpeta de spam o correo no deseado.',true,{e:e,ok:1})},function(er){fail(er,e)});return}
+    if(kind==='create'){
+      if(v('ge2').trim().toLowerCase()!==e){again('Los dos correos no coinciden. Escríbelos de nuevo.',e);return}
+      if(p.length<8){again('La contraseña debe tener al menos 8 caracteres.',e);return}
+      if(v('gp2')!==p){again('Las dos contraseñas no coinciden. Escríbelas de nuevo.',e);return}
+    }else if(!p){again('Escribe tu contraseña.',e);return}
+    busy(kind==='create'?'gcr':'gin',kind==='create'?'Creando tu usuario…':'Iniciando sesión…');
     JUST_CREATED=kind==='create';
-    window.LubAuth[kind==='create'?'create':'signIn'](v.e,v.p).catch(function(er){JUST_CREATED=false;fail(er,v.e)});
+    window.LubAuth[kind==='create'?'create':'signIn'](e,p).catch(function(er){JUST_CREATED=false;fail(er,e)});
   }
-  document.getElementById('gin').onclick=function(){run('in')};
-  document.getElementById('gcr').onclick=function(){run('create')};
-  document.getElementById('grs').onclick=function(){run('reset')};
+  var bi=document.getElementById('gin'),bc=document.getElementById('gcr'),br=document.getElementById('grs');
+  if(bi)bi.onclick=function(){run('in')};
+  if(bc)bc.onclick=function(){run('create')};
+  if(br)br.onclick=function(){run('reset')};
+  document.getElementById('gsw').onclick=function(){gateScreen('',true,{e:v('ge').trim().toLowerCase(),m:cr?'in':'create'})};
+  [].forEach.call(document.querySelectorAll('#app input'),function(x){x.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();run(cr?'create':'in')}})});
 }
 function verifyScreen(u,msg,ok){
   var a=document.getElementById('app');$('#tabbar').hidden=true;
   var e=esc((u.email||'').toLowerCase());
-  a.innerHTML='<div class="head" style="text-align:center"><h1>Confirma tu correo</h1><p class="sub">'+(JUST_CREATED?'Te enviamos un correo a <b>'+e+'</b>. Abre el enlace que trae y después vuelve aquí y toca “Ya confirmé mi correo”.':'Para proteger los datos, primero confirma tu correo <b>'+e+'</b>. Toca “Enviarme el correo”, abre el enlace que te llega y después vuelve aquí y toca “Ya confirmé mi correo”.')+' Revisa también la carpeta de spam.</p></div>'
+  a.innerHTML='<div class="head" style="text-align:center"><h1>Confirma tu correo</h1><p class="sub">'+(JUST_CREATED?'Te enviamos un correo a <b>'+e+'</b>. Abre el enlace que trae y después vuelve aquí y toca “Ya confirmé mi correo”.':'Para proteger los datos, primero confirma tu correo <b>'+e+'</b>. Toca “Enviarme el correo”, abre el enlace que te llega y después vuelve aquí y toca “Ya confirmé mi correo”.')+'</p><p class="sub" style="font-weight:700;color:var(--accent)">Si no ves el correo en tu bandeja de entrada, revisa la carpeta de spam o correo no deseado.</p></div>'
     +(msg?'<p class="sub" style="text-align:center;color:'+(ok?'var(--ok,#2e7d32)':'var(--bad)')+'">'+msg+'</p>':'')
     +'<div class="card" style="display:grid;gap:10px;max-width:380px;margin:0 auto"><button class="btn pri" id="vok">Ya confirmé mi correo</button><button class="btn" id="vsend">'+(JUST_CREATED?'Reenviar el correo':'Enviarme el correo')+'</button><button class="linkbtn" id="vout">Cerrar sesión</button></div>';
   document.getElementById('vok').onclick=function(){this.disabled=true;this.classList.add('busy');this.innerHTML='<span class="spin" aria-hidden="true"></span>Revisando\u2026';window.LubAuth.reload().then(function(n){if(n&&n.emailVerified)enter(n);else verifyScreen(u,'Todavía no aparece confirmado. Abre el enlace del correo y vuelve a intentar.')},function(){verifyScreen(u,'No se pudo revisar. Revisa tu conexión.')})};
