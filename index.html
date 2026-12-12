@@ -1017,12 +1017,12 @@ document.addEventListener('click',function(e){
   else if(a==='delinv'){if(!ADMIN)return;var id=t.getAttribute('data-id');confirmBox('Borrar inventario','Se borra el inventario y todos sus conteos para todas las personas con acceso. No se puede deshacer. ¿Seguro?','Borrar',function(){delete D.invs[id];save();render()},'bad')}
   else if(a==='admin'){if(!ADMIN)return;U.view='admin';MEMBERS=null;render();window.scrollTo(0,0)}
   else if(a==='logout'){clearTimeout(saveT);flush();window.LubAuth.signOut()}
-  else if(a==='madd'){if(!ADMIN)return;var me=$('#mem').value.trim().toLowerCase(),mr=$('#mro').value,mer=$('#merr');
+  else if(a==='madd'){if(!ADMIN)return;var me=$('#mem').value.trim().toLowerCase(),mr=$('#mro')?$('#mro').value:'user',mer=$('#merr');
     if(!EMAIL_RE.test(me)){mer.textContent='Escribe un correo v\u00e1lido.';return}
     if((MEMBERS||[]).some(function(m){return m.id===me})||(OWNER&&me===ME)){mer.textContent='Ese correo ya tiene acceso.';return}
     var mp=$('#mpw').value,pr=pwRules(mp);if(!pr.len||!pr.up||!pr.sp){mer.textContent='La contraseña inicial debe tener al menos 8 caracteres, 1 mayúscula y 1 caracter especial.';return}
     mer.textContent='';t.disabled=true;var lbl=t.innerHTML;t.innerHTML='<span class="spin" aria-hidden="true"></span>Creando el usuario\u2026';
-    var role=mr==='admin'?'admin':'user',fin=function(){t.disabled=false;t.innerHTML=lbl};
+    var role=OWNER&&mr==='admin'?'admin':'user',fin=function(){t.disabled=false;t.innerHTML=lbl};
     var give=function(){return window.LubDB.set('members',me,{role:role,addedBy:ME,addedAt:Date.now()}).then(function(){window.LubDB.del('requests',me).catch(function(){})})};
     window.LubAuth.adminCreate(me,mp).then(function(){return give().then(function(){fin();$('#mem').value='';$('#mpw').value='';$('#mpw').dispatchEvent(new Event('input'));
         toast('Listo. A '+me+' le llegó un correo para confirmar su cuenta (que revise también la carpeta de spam). Después de confirmarlo entra con la contraseña inicial que le pases.');loadMembers()})},
@@ -1033,7 +1033,7 @@ document.addEventListener('click',function(e){
     window.LubDB.batch([{op:'set',c:'members',id:ae,data:{role:'user',addedBy:ME,addedAt:Date.now()}},{op:'del',c:'requests',id:ae}]).then(function(){toast('Listo, '+ae+' ya puede entrar.');loadMembers()},function(e){t.disabled=false;toast(cloudErr(e))})}
   else if(a==='rno'){if(!ADMIN)return;var ne=t.getAttribute('data-e');confirmBox('Rechazar usuario',esc(ne)+' no va a poder entrar a la app. Si después cambias de opinión, puedes crearle el usuario en Crear usuario.','Rechazar',function(){window.LubDB.update('requests',ne,[[['status'],'rejected']]).then(function(){toast('Solicitud rechazada.')},function(e){toast(cloudErr(e))})},'bad')}
   else if(a==='mgen'){var mi=$('#mpw');if(!mi)return;mi.value=genPw();mi.dispatchEvent(new Event('input'));mi.focus()}
-  else if(a==='mrole'){if(!ADMIN)return;var re=t.getAttribute('data-e'),cm=(MEMBERS||[]).filter(function(m){return m.id===re})[0];if(!cm)return;
+  else if(a==='mrole'){if(!OWNER)return;var re=t.getAttribute('data-e'),cm=(MEMBERS||[]).filter(function(m){return m.id===re})[0];if(!cm)return;
     t.disabled=true;window.LubDB.update('members',re,[[['role'],cm.data.role==='admin'?'user':'admin']]).then(loadMembers,function(e){t.disabled=false;toast(cloudErr(e))})}
   else if(a==='mdel'){if(!ADMIN)return;var de=t.getAttribute('data-e');confirmBox('Quitar acceso',esc(de)+' deja de entrar a la app desde ahora. Sus conteos quedan guardados.','Quitar acceso',function(){window.LubDB.del('members',de).then(function(){toast('Acceso quitado.');loadMembers()},function(e){toast(cloudErr(e))})},'bad')}
   else if(a==='repeat'){var src=D.invs[t.getAttribute('data-id')],nid=uid('i');
@@ -1239,7 +1239,7 @@ function adminHTML(){
    +'<div class="gfield"><label for="mpw">Contraseña inicial</label><div class="gwrap"><input type="text" id="mpw" placeholder="La que le pasarás a la persona" maxlength="64" autocomplete="new-password" spellcheck="false">'+GIC.lock+'</div></div>'
    +'<ul class="greq" id="mreq"><li data-r="len">Al menos 8 caracteres</li><li data-r="up">Al menos 1 mayúscula</li><li data-r="sp">Al menos 1 caracter especial, como ! ? # $ * -</li></ul>'
    +'<button class="linkbtn" data-a="mgen" style="justify-self:start">Generar una contraseña</button>'
-   +'<div class="gfield"><label for="mro">Rol</label><select id="mro"><option value="user">Usuario</option><option value="admin">Administrador</option></select></div>'
+   +(OWNER?'<div class="gfield"><label for="mro">Rol</label><select id="mro"><option value="user">Usuario</option><option value="admin">Administrador</option></select></div>':'<p class="muted" style="margin:0">Se crea con rol Usuario. Solo el administrador principal puede hacer administrador a alguien.</p>')
    +'<button class="btn pri" data-a="madd">Crear usuario y dar acceso</button><p id="merr" class="neg" style="min-height:18px;margin:0"></p></div></div>';
   var L=Object.keys(D.invs).map(function(k){return D.invs[k]}).sort(function(a,b){return b.created-a.created});
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Todos los inventarios ('+L.length+')</h3>';
@@ -1254,7 +1254,7 @@ function membersHTML(){
   if(OWNER)h+='<div class="inv"><div><b>'+esc(ME)+'</b> <span class="chip acc">Administrador principal</span><div class="muted">Eres tú. Tienes acceso a todo.</div></div></div>';
   var L=(MEMBERS||[]).filter(function(m){return !(OWNER&&m.id===ME)}).sort(function(a,b){return a.id<b.id?-1:1});
   L.forEach(function(m){var adm=m.data.role==='admin',self=m.id===ME;
-    h+='<div class="inv"><div><b>'+esc(m.id)+'</b> '+(adm?'<span class="chip acc">Administrador</span>':'<span class="chip">Usuario</span>')+'<div class="muted">'+(m.data.addedAt?'Con acceso desde el '+dstr(m.data.addedAt):'')+(self?' · eres tú':'')+'</div></div>'+(self?'':'<div class="seg"><button data-a="mrole" data-e="'+esc(m.id)+'" aria-pressed="false">'+(adm?'Dejar como usuario':'Hacer administrador')+'</button><button data-a="mdel" data-e="'+esc(m.id)+'" aria-pressed="false">Quitar acceso</button></div>')+'</div>';
+    h+='<div class="inv"><div><b>'+esc(m.id)+'</b> '+(adm?'<span class="chip acc">Administrador</span>':'<span class="chip">Usuario</span>')+'<div class="muted">'+(m.data.addedAt?'Con acceso desde el '+dstr(m.data.addedAt):'')+(self?' · eres tú':'')+'</div></div>'+(self?'':'<div class="seg">'+(OWNER?'<button data-a="mrole" data-e="'+esc(m.id)+'" aria-pressed="false">'+(adm?'Dejar como usuario':'Hacer administrador')+'</button>':'')+'<button data-a="mdel" data-e="'+esc(m.id)+'" aria-pressed="false">Quitar acceso</button></div>')+'</div>';
   });
   if(!L.length)h+='<p class="muted" style="margin:8px 0 0">Todavía no le das acceso a nadie más.</p>';
   return h;
@@ -1395,7 +1395,7 @@ function reqCount(){return Object.keys(REQS).length}
 function reqHTML(){
   var L=Object.keys(REQS).sort(function(a,b){return (REQS[a].at||0)-(REQS[b].at||0)});
   if(!L.length)return '<div id="rlist"></div>';
-  var h='<div id="rlist" class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios esperando aprobación ('+L.length+')</h3><p class="muted" style="margin:4px 0 0">Estas personas crearon su usuario y confirmaron su correo. Si apruebas, entran como Usuario (después puedes hacerlas administradoras).</p>';
+  var h='<div id="rlist" class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios esperando aprobación ('+L.length+')</h3><p class="muted" style="margin:4px 0 0">Estas personas crearon su usuario y confirmaron su correo. Si apruebas, entran con rol Usuario'+(OWNER?' (después puedes hacerlas administradoras)':'; solo el administrador principal puede hacerlas administradoras')+'.</p>';
   L.forEach(function(k){h+='<div class="inv"><div><b>'+esc(k)+'</b><div class="muted">'+(REQS[k].at?'Lo pidió el '+dstr(REQS[k].at):'')+'</div></div><div class="seg"><button data-a="rok" data-e="'+esc(k)+'" aria-pressed="true">Aprobar</button><button data-a="rno" data-e="'+esc(k)+'" aria-pressed="false">Rechazar</button></div></div>'});
   return h+'</div>';
 }
