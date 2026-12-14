@@ -32,9 +32,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 input:focus-visible,select:focus-visible{outline:none;border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
+#splash{position:fixed;inset:0;z-index:99999;background:#0e1a28;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;transition:opacity .35s ease}
+#splash.off{opacity:0;pointer-events:none}
+#splash img{width:min(60vw,240px);height:auto}
+#splash .sp{width:34px;height:34px;border-radius:50%;border:3px solid #2a3f57;border-top-color:#f08a35;animation:spl .8s linear infinite}
+@keyframes spl{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+<div id="splash" role="status" aria-label="Cargando"><img src="logo-lubricar.png" alt="Lubricar"><div class="sp"></div></div>
 <style>
 .top{background:#10202f;border-bottom:4px solid var(--brand)}
 .top .in{max-width:820px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px}
@@ -1412,11 +1418,15 @@ function reqHTML(){
   L.forEach(function(k){h+='<div class="inv"><div><b>'+esc(k)+'</b><div class="muted">'+(REQS[k].at?'Lo pidió el '+dstr(REQS[k].at):'')+'</div></div><div class="seg"><button data-a="rok" data-e="'+esc(k)+'" aria-pressed="true">Aprobar</button><button data-a="rno" data-e="'+esc(k)+'" aria-pressed="false">Rechazar</button></div></div>'});
   return h+'</div>';
 }
+var SPL0=Date.now();
+function hideSplash(){var e=document.getElementById('splash');if(!e||e.className==='off')return;setTimeout(function(){e.className='off';setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},500)},Math.max(0,900-(Date.now()-SPL0)))}
+setTimeout(hideSplash,10000);
 function gate(start){
   if(!window.LubAuth||!window.LubDB){gateScreen('No se pudo cargar el inicio de sesión. Recarga la página.',false);return}
   GATE.start=start;
   gateScreen('',false);
   window.LubAuth.onChange(function(u){
+    hideSplash();
     if(!u){stopCloud();GATE.started=false;gateScreen(GATE.deny,true);GATE.deny='';return}
     if(!u.emailVerified){
       verifyScreen(u);return}
