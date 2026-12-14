@@ -1422,7 +1422,7 @@ var SPL0=Date.now();
 function hideSplash(){var e=document.getElementById('splash');if(!e||e.className==='off')return;setTimeout(function(){e.className='off';setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e)},500)},Math.max(0,900-(Date.now()-SPL0)))}
 setTimeout(hideSplash,10000);
 function gate(start){
-  if(!window.LubAuth||!window.LubDB){gateScreen('No se pudo cargar el inicio de sesión. Recarga la página.',false);return}
+  if(!window.LubAuth||!window.LubDB){hideSplash();gateScreen('No se pudo cargar el inicio de sesión. Recarga la página.',false);return}
   GATE.start=start;
   gateScreen('',false);
   window.LubAuth.onChange(function(u){
