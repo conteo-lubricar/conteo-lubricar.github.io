@@ -1068,7 +1068,7 @@ function storeHTML(){
     if(!L.length)h+='<p class="muted" style="margin:10px 0 0">Aún no hay inventarios en esta bodega. Sube la plantilla de la guía de inventario de sbis para empezar.</p>';
     L.forEach(function(i){
       var done=Object.keys(i.counts).length;
-      h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+dstr(i.created)+' · '+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">'+(i.status==='done'?'Ver resultados':'Continuar con el conteo')+'</button>'+(ADMIN?'<button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button>':'')+'</div></div>';
+      h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+dstr(i.created)+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">'+(i.status==='done'?'Ver resultados':'Continuar con el conteo')+'</button>'+(ADMIN?'<button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button>':'')+'</div></div>';
     });
     h+='</div>';
   });
@@ -1078,7 +1078,7 @@ function storeHTML(){
 function invHTML(){
   var i=inv(),s=D.stores[i.storeId],st=stats();
   var pct=st.rows?Math.round(st.done/st.rows*100):0;
-  return '<header class="head"><div class="crumb"><button class="btn back" data-a="store" data-id="'+s.id+'">← Volver a '+esc(s.name)+'</button> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'</div><h1>'+esc(i.name)+'</h1><p class="sub">'+esc(s.name)+' · '+esc(bodegaName(i))+' · archivo subido: '+esc(i.file||'')+(i.createdBy?' · iniciado por '+esc(i.createdBy):'')+'</p></header><div id="panel"></div>';
+  return '<header class="head"><div class="crumb"><button class="btn back" data-a="store" data-id="'+s.id+'">← Volver a '+esc(s.name)+'</button> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'</div><h1>'+esc(i.name)+'</h1><p class="sub">'+esc(s.name)+' · '+esc(bodegaName(i))+' · archivo subido: '+esc(i.file||'')+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</p></header><div id="panel"></div>';
 }
 function renderTabs(){
   var st=stats(),tabs=[['contar','Contar',fmt(st.done)+'/'+fmt(st.rows)],['var','Variaciones','◢'],['cierre','Cierre',inv().status==='done'?'✓':'…']];
@@ -1608,7 +1608,7 @@ function adminHTML(){
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Todos los inventarios ('+L.length+')</h3>';
   if(!L.length)h+='<p class="muted" style="margin:6px 0 0">Todavía no hay inventarios.</p>';
   L.forEach(function(i){var s=D.stores[i.storeId]||{name:''},done=Object.keys(i.counts||{}).length;
-    h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+' · '+dstr(i.created)+(i.createdBy?' · iniciado por '+esc(i.createdBy):'')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">Abrir</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
+    h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+' · '+dstr(i.created)+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">Abrir</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
   });
   h+='</div>';
   var at=U.atab||'acc';
