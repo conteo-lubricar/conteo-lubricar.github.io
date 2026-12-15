@@ -1371,6 +1371,7 @@ document.addEventListener('click',function(e){
   else if(a==='delb'){var s3=store(),bid=t.getAttribute('data-b');confirmBox('Eliminar bodega','Se elimina la bodega vacía. No tiene inventarios.','Eliminar',function(){s3.bodegas=s3.bodegas.filter(function(b){return b.id!==bid});save();render()},'bad')}
   else if(a==='delinv'){if(!ADMIN)return;var id=t.getAttribute('data-id');confirmBox('Borrar inventario','Se borra el inventario y todos sus conteos para todas las personas con acceso. No se puede deshacer. ¿Seguro?','Borrar',function(){delete D.invs[id];save();render()},'bad')}
   else if(a==='admin'){if(!ADMIN)return;U.view='admin';U.atab='acc';AT_LAST=null;MEMBERS=null;render();window.scrollTo(0,0)}
+  else if(a==='mfil'){if(!ADMIN)return;U.mfil=t.getAttribute('data-v');var ml=$('#mlist');if(ml)ml.innerHTML=membersHTML()}
   else if(a==='atab'){if(!ADMIN)return;U.atab=t.getAttribute('data-t');render();window.scrollTo(0,0)}
   else if(a==='logout'){clearTimeout(saveT);flush();window.LubAuth.signOut()}
   else if(a==='madd'){if(!ADMIN)return;var me=$('#mem').value.trim().toLowerCase(),mr=$('#mro')?$('#mro').value:'user',mer=$('#merr');
@@ -1622,13 +1623,15 @@ function adminTabs(a,ni){
   return '<nav class="mtabs t3'+(go?' go':'')+'" data-on="'+a+'" style="--from:'+from+'%" role="tablist"><button role="tab" data-a="atab" data-t="req" aria-selected="'+(a==='req')+'"><span id="atn">Por aprobar'+(n?' ('+n+')':'')+'</span></button><button role="tab" data-a="atab" data-t="acc" aria-selected="'+(a==='acc')+'">Con acceso</button><button role="tab" data-a="atab" data-t="inv" aria-selected="'+(a==='inv')+'">Inventarios ('+ni+')</button></nav>';
 }
 function membersHTML(){
-  var h='';
-  if(OWNER)h+='<div class="inv"><div><b>'+esc(ME)+'</b> <span class="chip acc">Administrador principal</span><div class="muted">Eres tú. Tienes acceso a todo.</div></div></div>';
-  var L=(MEMBERS||[]).filter(function(m){return !(OWNER&&m.id===ME)}).sort(function(a,b){return a.id<b.id?-1:1});
+  var h='',F=U.mfil||'all',all=(MEMBERS||[]).filter(function(m){return !(OWNER&&m.id===ME)});
+  var nA=all.filter(function(m){return m.data.role==='admin'}).length+(OWNER?1:0),nU=all.length-all.filter(function(m){return m.data.role==='admin'}).length;
+  h+='<div class="seg" style="margin:12px 0 4px">'+[['all','Todos ('+(nA+nU)+')'],['adm','Administradores ('+nA+')'],['usr','Usuarios ('+nU+')']].map(function(o){return '<button data-a="mfil" data-v="'+o[0]+'" aria-pressed="'+(F===o[0])+'">'+o[1]+'</button>'}).join('')+'</div>';
+  if(OWNER&&F!=='usr')h+='<div class="inv"><div><b>'+esc(ME)+'</b> <span class="chip acc">Administrador principal</span><div class="muted">Eres tú. Tienes acceso a todo.</div></div></div>';
+  var L=all.filter(function(m){return F==='all'||(F==='adm')===(m.data.role==='admin')}).sort(function(a,b){return a.id<b.id?-1:1});
   L.forEach(function(m){var adm=m.data.role==='admin',self=m.id===ME;
     h+='<div class="inv"><div><b>'+esc(m.id)+'</b> '+(adm?'<span class="chip acc">Administrador</span>':'<span class="chip">Usuario</span>')+(!adm&&m.data.editor===true?' <span class="chip ok">Modo editor</span>':'')+'<div class="muted">'+(m.data.addedAt?'Con acceso desde el '+dstr(m.data.addedAt):'')+(self?' · eres tú':'')+'</div></div>'+(self?'':'<div class="seg">'+(!adm?'<button data-a="meditor" data-e="'+esc(m.id)+'" aria-pressed="false">'+(m.data.editor===true?'Desactivar modo editor':'Activar modo editor')+'</button>':'')+(OWNER?'<button data-a="mrole" data-e="'+esc(m.id)+'" aria-pressed="false">'+(adm?'Dejar como usuario':'Hacer administrador')+'</button>':'')+'<button data-a="mdel" data-e="'+esc(m.id)+'" aria-pressed="false">Quitar acceso</button></div>')+'</div>';
   });
-  if(!L.length)h+='<p class="muted" style="margin:8px 0 0">Todavía no le das acceso a nadie más.</p>';
+  if(!L.length&&!(OWNER&&F!=='usr'))h+='<p class="muted" style="margin:8px 0 0">'+(F==='all'?'Todavía no le das acceso a nadie más.':F==='adm'?'No hay otros administradores.':'No hay usuarios con este rol.')+'</p>';
   return h;
 }
 function loadMembers(){
