@@ -170,6 +170,8 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .pc .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
 .pc .ctl{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .lblrow{font:600 12.5px var(--f-body);color:var(--ink);margin:12px 0 4px}
+.gd{margin:8px 0 0;padding-left:22px;color:var(--ink);font:400 13.5px/1.5 var(--f-body)}
+.gd li{margin:4px 0}
 .dc{display:flex;align-items:center;gap:10px;margin:14px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font:600 14px var(--f-body)}
 .dc input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0}
 .dc small{display:block;font:400 12px var(--f-body);color:var(--muted)}
@@ -404,13 +406,26 @@ function csvToAoa(buf){
   if(f!==''||row.length){row.push(f);if(row.some(function(x){return x!==''}))out.push(row)}
   return out.map(function(r){return r.map(function(x){return x===''?null:x})});
 }
-/* ---------- lectura del xlsx ---------- */
+var NEED=[['sucursal','Sucursal'],['bodega','Bodega'],['tipoarticulo','Tipo artículo'],['linea','Linea'],['sublinea','Sublinea'],['marca','Marca'],['articulo','Artículo'],['sku','SKU'],['cantidadstock','Cantidad stock']];
+function guideErr(m){var e=new Error(m);e.guide=true;return e}
+function guideHTML(msg){
+  return (msg?'<b>'+esc(msg)+'</b>':'<b>Así descargas el archivo correcto de sbis.cl</b>')+
+   '<ol class="gd"><li>En sbis.cl abre el menú (las tres rayas, arriba a la izquierda) y toca <b>Organización</b>.</li>'+
+   '<li>Toca <b>Bodega</b>.</li>'+
+   '<li>Arriba, toca la pestaña <b>Bodegas</b>.</li>'+
+   '<li>Toca el botón naranja <b>Reportes</b> y luego <b>Stock de Bodega</b>.</li>'+
+   '<li>Deja marcado <b>Vertical</b>. En las bodegas, desmarca <b>Todas</b> y marca solo la bodega que vas a contar.</li>'+
+   '<li>Toca <b>Exportar CSV</b> (no el de Excel) y sube ese archivo aquí.</li></ol>';
+}
+/* ---------- lectura del archivo de stock (solo el CSV «Stock de Bodega» de sbis) ---------- */
 function parseXlsx(buf,fname){
-  if(!window.XLSX)throw new Error('No se pudo cargar el lector de Excel. Revisa la conexión y recarga la página.');
-  var sn,aoa;
-  if(/\.(csv|txt)$/i.test(fname||'')){sn='reporte-stock';aoa=csvToAoa(buf)}
-  else{var wb=XLSX.read(buf,{type:'array'});sn=wb.SheetNames[0];aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null,blankrows:false})}
-  if(!aoa.length)throw new Error('El archivo está vacío.');
+  if(!/\.csv$/i.test(fname||''))throw guideErr('Este archivo no sirve. Hay que subir el CSV del reporte «Stock de Bodega» de sbis.');
+  var sn='reporte-stock',aoa=csvToAoa(buf);
+  if(!aoa.length)throw guideErr('El archivo está vacío. Hay que subir el CSV del reporte «Stock de Bodega» de sbis.');
+  var hn=aoa[0].map(function(v){return norm(v)}),lack=NEED.filter(function(c){return hn.indexOf(c[0])<0}).map(function(c){return c[1]});
+  if(lack.length)throw guideErr('Este archivo no es el reporte «Stock de Bodega» en formato Vertical. Le faltan estas columnas: '+lack.join(', ')+'.');
+  var bi=hn.indexOf('bodega'),bs={};for(var z=1;z<aoa.length;z++){var bv=aoa[z][bi];if(bv!=null)bs[String(bv).trim()]=1}
+  var bl=Object.keys(bs);if(bl.length>1)throw guideErr('El archivo trae '+bl.length+' bodegas ('+bl.slice(0,3).join(', ')+(bl.length>3?'…':'')+'). Tiene que traer una sola, la que vas a contar.');
   var h=aoa[0].map(function(v){return v==null?'':String(v)}),ix={bodega:-1,sublinea:-1,linea:-1,articulo:-1,sku:-1,cant:-1,fecha:-1,precio:-1};
   h.forEach(function(v,k){var key=NORM[norm(v)];if(key&&ix[key]<0)ix[key]=k});
   var miss=['articulo','sku','cant'].filter(function(k){return ix[k]<0}).map(function(k){return COLS[k]});
@@ -1028,9 +1043,9 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el archivo de stock (csv o xlsx) que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock del ERP (xlsx descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".xlsx,.xls,.csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></p>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el CSV «Stock de Bodega» que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock de la bodega (CSV descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
-   function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)}});
+   function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)};var g=$('#ng',o);if(g)g.onclick=function(){$('#ne',o).innerHTML=guideHTML('')}});
   async function go(o,demo){
     var err=$('#ne',o);err.textContent='';
     try{
@@ -1041,12 +1056,12 @@ function newInvModal(bodegaId){
         p={headers:H,ix:{bodega:0,sublinea:1,linea:2,articulo:3,sku:4,cant:5,fecha:6,precio:7},sheet:'reporte-stock-fecha',file:'reporte-stock-Linares-7.12.26.xlsx',
           rows:a.map(function(x){var d=null;if(x.u){var t=x.u.split('-');d=Date.UTC(+t[0],+t[1]-1,+t[2])/86400000+25569}return ['Linares',x.b,x.l,x.n,x.s,x.q,d,x.p]})};
       }else{
-        var f=$('#nf',o).files[0];if(!f){err.textContent='Elige el archivo xlsx del ERP.';return}
+        var f=$('#nf',o).files[0];if(!f){err.textContent='Elige el archivo CSV de stock que descargaste de sbis.cl.';return}
         p=parseXlsx(await f.arrayBuffer(),f.name);
       }
       var id=createInv(s.id,$('#nbd',o).value,($('#nn',o).value.trim()||def),p);
       o.remove();openInv(id);
-    }catch(e){err.textContent=e.message||'No se pudo leer el archivo.'}
+    }catch(e){if(e&&e.guide)err.innerHTML=guideHTML(e.message);else err.textContent=(e&&e.message)||'No se pudo leer el archivo.'}
   }
 }
 
