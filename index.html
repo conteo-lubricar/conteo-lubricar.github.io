@@ -762,11 +762,95 @@ function render(){menuSync();
   var app=$('#app'),tb=$('#tabbar');
   if(U.view==='home'){tb.hidden=true;app.innerHTML=homeHTML();return}
   if(U.view==='store'){tb.hidden=true;app.innerHTML=storeHTML();return}
+  if(U.view==='dash'){tb.hidden=true;app.innerHTML=dashHTML();return}
   if(U.view==='admin'){if(!ADMIN){U.view='home';return render()}tb.hidden=true;app.innerHTML=adminHTML();reqWatch($('#mpw'),$('#mreq'));loadMembers();return}
   tb.hidden=false;
   app.innerHTML=invHTML();
   renderTabs();
   if(U.tab==='contar')renderList();
+}
+
+/* ---------- panel de variaciones (varias bodegas y sucursales) ---------- */
+var DASH={sel:null,by:'sucursal'};
+function bkey(sid,bid){return sid+'|'+bid}
+function allBodegas(){var L=[];STORES.forEach(function(st){var s=D.stores[st.id];if(!s)return;s.bodegas.forEach(function(b){L.push({s:s.id,b:b.id,sn:s.name,bn:b.name,key:bkey(s.id,b.id)})})});return L}
+function dashSel(){
+  if(!DASH.sel){
+    try{var v=JSON.parse(localStorage.getItem('conteo_panel_sel')||'null');if(v&&typeof v==='object')DASH.sel=v}catch(e){}
+    if(!DASH.sel){DASH.sel={};allBodegas().forEach(function(b){DASH.sel[b.key]=1})}
+  }
+  return DASH.sel;
+}
+function dashSave(){try{localStorage.setItem('conteo_panel_sel',JSON.stringify(DASH.sel))}catch(e){}}
+function latestInv(sid,bid){var best=null;Object.keys(D.invs).forEach(function(k){var i=D.invs[k];if(i.storeId===sid&&i.bodegaId===bid&&(!best||i.created>best.created))best=i});return best}
+function invAgg(i){
+  var x=i.ix||{},R=i.rows||[],o={n:R.length,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:Object.keys(i.counts||{}).length,lines:{}};
+  for(var k=0;k<R.length;k++){
+    var r=R[k],q=Number(r[x.cant])||0,c=i.counts[k],f=c?c.q:(i.uncounted==='zero'?0:q),d=f-q;
+    var ln=(x.linea>=0?fixText(r[x.linea]):'')||'(sin línea de producto)';
+    var g=o.lines[ln]||(o.lines[ln]={sys:0,fin:0,diff:0,n:0,nd:0});
+    o.sys+=q;o.fin+=f;o.diff+=d;g.sys+=q;g.fin+=f;g.diff+=d;g.n++;
+    if(d<0)o.fal+=-d;else if(d>0)o.sob+=d;
+    if(d!==0){o.nd++;g.nd++}
+  }
+  return o;
+}
+function dashData(){
+  var sel=dashSel(),B=allBodegas().filter(function(b){return sel[b.key]}),rows=[],T={bod:B.length,con:0,n:0,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:0},lines={},suc={};
+  B.forEach(function(b){
+    var i=latestInv(b.s,b.b),a=i?invAgg(i):null;
+    rows.push({b:b,i:i,a:a});
+    var sc=suc[b.s]||(suc[b.s]={name:b.sn,sys:0,fin:0,diff:0,nd:0,n:0,bod:0,con:0});sc.bod++;
+    if(!a)return;
+    sc.con++;sc.sys+=a.sys;sc.fin+=a.fin;sc.diff+=a.diff;sc.nd+=a.nd;sc.n+=a.n;
+    T.con++;T.n+=a.n;T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.fal+=a.fal;T.sob+=a.sob;T.nd+=a.nd;T.done+=a.done;
+    Object.keys(a.lines).forEach(function(l){var g=a.lines[l],t=lines[l]||(lines[l]={name:l,sys:0,fin:0,diff:0,nd:0,n:0});t.sys+=g.sys;t.fin+=g.fin;t.diff+=g.diff;t.nd+=g.nd;t.n+=g.n});
+  });
+  return {rows:rows,T:T,lines:lines,suc:suc};
+}
+function dcls(v){return v<0?'neg':v>0?'pos':''}
+function dashHTML(){
+  var sel=dashSel(),h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>Panel de variaciones</h1><p class="sub">Compara lo contado con el stock de sbis en varias bodegas a la vez. Se usa el último inventario de cada bodega.</p></header>';
+  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Qué quieres ver</h3><p class="muted" style="margin:4px 0 8px">Toca una sucursal para elegir todas sus bodegas, o toca cada bodega. Lo que elijas queda guardado en este teléfono.</p>'+
+    '<div class="seg" style="margin-bottom:10px"><button data-a="dall" aria-pressed="false">Todas las bodegas</button><button data-a="dnone" aria-pressed="false">Ninguna</button></div>';
+  STORES.forEach(function(st){
+    var s=D.stores[st.id];if(!s)return;
+    var all=s.bodegas.length&&s.bodegas.every(function(b){return sel[bkey(s.id,b.id)]});
+    h+='<div style="margin:10px 0 0"><div class="seg" style="margin-bottom:6px"><button data-a="dsuc" data-s="'+s.id+'" aria-pressed="'+(!!all)+'"><b>'+esc(s.name)+'</b> · todas</button></div><div class="seg" style="flex-wrap:wrap">';
+    s.bodegas.forEach(function(b){
+      var i=latestInv(s.id,b.id),tag=i?(i.status==='done'?'terminado':'en curso'):'sin inventario';
+      h+='<button data-a="dtog" data-k="'+esc(bkey(s.id,b.id))+'" aria-pressed="'+(!!sel[bkey(s.id,b.id)])+'">'+esc(b.name)+' <span class="muted" style="font-weight:400">· '+tag+'</span></button>';
+    });
+    h+='</div></div>';
+  });
+  h+='</div>';
+  var D2=dashData(),T=D2.T;
+  if(!T.bod)return h+'<div class="card"><p class="muted" style="margin:0">No elegiste ninguna bodega. Elige al menos una arriba para ver las variaciones.</p></div>';
+  if(!T.con)return h+'<div class="card"><p class="muted" style="margin:0">Las bodegas que elegiste todavía no tienen inventarios cargados.</p></div>';
+  var miss=T.bod-T.con,live=D2.rows.filter(function(r){return r.i&&r.i.status!=='done'}).length;
+  h+='<div class="kpis"><div class="kpi"><b>'+fmt(T.con)+' de '+fmt(T.bod)+'</b><span>bodegas con inventario</span></div><div class="kpi"><b>'+fmt(T.n)+'</b><span>productos en total</span></div>'+
+    '<div class="kpi"><b>'+fmt(T.sys)+'</b><span>unidades en el sistema (sbis)</span></div><div class="kpi"><b>'+fmt(T.fin)+'</b><span>unidades contadas</span></div>'+
+    '<div class="kpi '+(T.diff<0?'bad':T.diff>0?'ok':'')+'"><b>'+sgn(T.diff)+'</b><span>diferencia neta (contado menos sistema)</span></div>'+
+    '<div class="kpi"><b class="neg">'+fmt(T.fal)+'</b><span>unidades faltantes</span></div><div class="kpi"><b class="pos">'+fmt(T.sob)+'</b><span>unidades sobrantes</span></div>'+
+    '<div class="kpi"><b>'+fmt(T.nd)+'</b><span>productos con diferencia</span></div></div>';
+  if(miss||live)h+='<p class="muted" style="margin:0 0 8px">'+(miss?miss+' bodega'+(miss===1?'':'s')+' elegida'+(miss===1?'':'s')+' no tiene'+(miss===1?'':'n')+' inventario y no suma'+(miss===1?'':'n')+'. ':'')+(live?live+' inventario'+(live===1?'':'s')+' sigue'+(live===1?'':'n')+' en curso, así que los productos sin contar no se ven como diferencia todavía.':'')+'</p>';
+  h+='<div class="seg" style="margin:6px 0 10px"><button data-a="dby" data-v="sucursal" aria-pressed="'+(DASH.by==='sucursal')+'">Por sucursal</button><button data-a="dby" data-v="bodega" aria-pressed="'+(DASH.by==='bodega')+'">Por bodega</button><button data-a="dby" data-v="linea" aria-pressed="'+(DASH.by==='linea')+'">Por línea de producto</button></div>';
+  var head='<th>'+(DASH.by==='sucursal'?'Sucursal':DASH.by==='bodega'?'Bodega':'Línea de producto')+'</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th>%</th><th>Prod. c/dif.</th>';
+  function tr(name,sys,fin,diff,nd,extra,attrs){return '<tr'+(attrs||'')+'><td>'+name+(extra||'')+'</td><td>'+fmt(sys)+'</td><td>'+fmt(fin)+'</td><td class="'+dcls(diff)+'">'+sgn(diff)+'</td><td class="'+dcls(diff)+'">'+(sys?(diff/sys*100).toFixed(1).replace('.',',')+'%':'—')+'</td><td>'+fmt(nd)+'</td></tr>'}
+  h+='<div class="tw"><table><thead><tr>'+head+'</tr></thead><tbody>'+tr('Total de lo que ves',T.sys,T.fin,T.diff,T.nd,'',' class="tot"');
+  if(DASH.by==='sucursal'){
+    Object.keys(D2.suc).map(function(k){return D2.suc[k]}).sort(function(a,b){return Math.abs(b.diff)-Math.abs(a.diff)}).forEach(function(x){
+      h+=tr(esc(x.name),x.sys,x.fin,x.diff,x.nd,'<div class="muted">'+x.con+' de '+x.bod+' bodega'+(x.bod===1?'':'s')+' con inventario</div>')});
+  }else if(DASH.by==='bodega'){
+    D2.rows.slice().sort(function(a,b){return Math.abs(b.a?b.a.diff:0)-Math.abs(a.a?a.a.diff:0)}).forEach(function(r){
+      var nm=esc(r.b.bn)+'<div class="muted">'+esc(r.b.sn)+(r.i?' · '+esc(r.i.name)+' · '+(r.i.status==='done'?'terminado':'en curso'):' · sin inventario')+'</div>';
+      if(!r.a)h+='<tr><td>'+nm+'</td><td colspan="5" class="muted">Sin inventario</td></tr>';
+      else h+=tr(nm,r.a.sys,r.a.fin,r.a.diff,r.a.nd,'',' class="clk" data-a="openinv" data-id="'+r.i.id+'"')});
+  }else{
+    Object.keys(D2.lines).map(function(k){return D2.lines[k]}).sort(function(a,b){return Math.abs(b.diff)-Math.abs(a.diff)}).forEach(function(x){h+=tr(esc(x.name),x.sys,x.fin,x.diff,x.nd,'')});
+  }
+  h+='</tbody></table></div><p class="muted" style="margin:8px 0 0">'+(DASH.by==='bodega'?'Toca una bodega para abrir su inventario. ':'')+'Diferencia = contado menos sistema. Negativo es faltante y positivo es sobrante.</p>';
+  return h;
 }
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
@@ -779,6 +863,7 @@ function homeHTML(){
       h+='<div class="inv"><div><b>'+esc(i.name)+'</b><div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+'</div></div><button class="btn sm pri" data-a="openinv" data-id="'+i.id+'">Continuar</button></div>'});
     h+='</div>';
   }
+  h+='<div class="card"><div class="inv"><div><b>Panel de variaciones</b><div class="muted">Ve las diferencias de varias bodegas y sucursales a la vez.</div></div><button class="btn sm pri" data-a="dash">Abrir panel</button></div></div>';
   h+='<div class="grid">';
   STORES.forEach(function(st){
     var s=D.stores[st.id];if(!s)return;
@@ -789,7 +874,7 @@ function homeHTML(){
 }
 function storeHTML(){
   var s=store();
-  var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>'+esc(s.name)+'</h1><p class="sub">'+esc(s.sub)+'</p></header>'+tip(2,'Toca «+ Nuevo inventario» en la bodega que vas a contar; si falta una bodega, créala más abajo.');
+  var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>'+esc(s.name)+'</h1><p class="sub">'+esc(s.sub)+'</p></header>'+tip(2,'Toca «+ Nuevo inventario» en la bodega que vas a contar; si falta una bodega, créala más abajo.')+'<div class="card" style="margin-top:0"><div class="inv"><div><b>Variaciones de toda la sucursal</b><div class="muted">Suma todas las bodegas de '+esc(s.name)+'.</div></div><button class="btn sm pri" data-a="dashstore" data-id="'+s.id+'">Ver variaciones</button></div></div>';
   h+='<h2 style="font:700 14px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 0">Bodegas de esta tienda ('+s.bodegas.length+')</h2>';
   s.bodegas.forEach(function(b){
     var L=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.storeId===s.id&&i.bodegaId===b.id}).sort(function(a,c){return c.created-a.created});
@@ -1076,6 +1161,13 @@ document.addEventListener('click',function(e){
   if(/^(inc|dec|ok|clr|addp|delp|finish|reopen|demofill|democlear)$/.test(a)&&U.invId&&D.invs[U.invId]&&!canEdit(D.invs[U.invId])){toast('Solo lectura: un administrador tiene que activarte el modo editor.');return}
   if(a==='store'){U.view='store';U.storeId=t.getAttribute('data-id');render();window.scrollTo(0,0)}
   else if(a==='home'){U.view='home';render()}
+  else if(a==='dash'){U.view='dash';render();window.scrollTo(0,0)}
+  else if(a==='dashstore'){var sid=t.getAttribute('data-id'),ds=D.stores[sid];DASH.sel={};if(ds)ds.bodegas.forEach(function(b){DASH.sel[bkey(sid,b.id)]=1});dashSave();DASH.by='bodega';U.view='dash';render();window.scrollTo(0,0)}
+  else if(a==='dtog'){var dk=t.getAttribute('data-k'),sl=dashSel();if(sl[dk])delete sl[dk];else sl[dk]=1;dashSave();var y1=window.scrollY;render();window.scrollTo(0,y1)}
+  else if(a==='dsuc'){var ss=t.getAttribute('data-s'),sl2=dashSel(),st2=D.stores[ss];if(st2){var on=st2.bodegas.every(function(b){return sl2[bkey(ss,b.id)]});st2.bodegas.forEach(function(b){if(on)delete sl2[bkey(ss,b.id)];else sl2[bkey(ss,b.id)]=1})}dashSave();var y2=window.scrollY;render();window.scrollTo(0,y2)}
+  else if(a==='dall'){DASH.sel={};allBodegas().forEach(function(b){DASH.sel[b.key]=1});dashSave();var y3=window.scrollY;render();window.scrollTo(0,y3)}
+  else if(a==='dnone'){DASH.sel={};dashSave();var y4=window.scrollY;render();window.scrollTo(0,y4)}
+  else if(a==='dby'){DASH.by=t.getAttribute('data-v');var y5=window.scrollY;render();window.scrollTo(0,y5)}
   else if(a==='openinv')openInv(t.getAttribute('data-id'));
   else if(a==='tab'){U.tab=t.getAttribute('data-t');U.limit=30;renderTabs();window.scrollTo(0,0)}
   else if(a==='newinv')newInvModal(t.getAttribute('data-b'));
