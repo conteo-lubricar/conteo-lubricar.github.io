@@ -367,6 +367,15 @@ tr.nfrow td{background:var(--bad-soft)}
 .umenu .mitem.out:hover{background:var(--bad-soft)}
 .umenu .mitem svg{width:18px;height:18px;flex:none}
 @media (prefers-reduced-motion:reduce){.umenu,.mback,.mbtn i{transition:none}}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:16px 0 0}
+.rol{background:#0f1d2c;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.rol h4{margin:0 0 8px;display:flex;align-items:center;gap:8px;font:700 15px var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.rol ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rol li{position:relative;padding-left:20px;font-size:13px;line-height:1.4;color:var(--ink)}
+.rol li::before{content:"";position:absolute;left:2px;top:5px;width:5px;height:9px;border:solid var(--ok);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.rol li.no{color:var(--muted)}
+.rol li.no::before{border:0;width:10px;height:2px;top:9px;left:1px;background:var(--muted);transform:none}
+.rolnote{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
 .mform{margin:16px auto 0;padding:16px;border-radius:14px;background:#0f1d2c;border:1px solid var(--line);display:grid;gap:12px;max-width:460px}
 .mform h4{margin:0;font:700 17px/1.2 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:#fff}
 .mform select{min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#0f1d2c;color:inherit;font:inherit}
@@ -1584,6 +1593,9 @@ function adminHTML(){
   var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>Administración</h1><p class="sub">Solo los administradores ven esta pantalla.</p></header>';
   var hd=h,hr=reqHTML();h='';
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Usuarios con acceso</h3><p class="muted" style="margin:4px 0 0">Crea el usuario de cada persona que va a contar, con su correo y una contraseña inicial. A la persona le llega un correo para confirmar su cuenta (que revise también la carpeta de spam). Cuando lo confirme, entra con la contraseña que le pasaste y después puede cambiarla en el menú. Si le quitas el acceso, deja de entrar desde ese momento y sus conteos quedan guardados.</p><div id="mlist">'+(MEMBERS?membersHTML():'<p class="muted">Cargando usuarios…</p>')+'</div>';
+  h+='<div class="roles"><div class="rol"><h4><span class="chip">Usuario</span></h4><ul><li>Ve los inventarios y sus conteos.</li><li>Cuenta y crea inventarios solo si un administrador le activa el modo editor, y solo en los que siguen en curso.</li><li class="no">No puede borrar inventarios.</li><li class="no">No entra a Administración.</li></ul></div>'+
+   '<div class="rol"><h4><span class="chip acc">Administrador</span></h4><ul><li>Hace todo lo del usuario, sin necesitar el modo editor.</li><li>Edita también los inventarios terminados.</li><li>Borra inventarios.</li><li>Entra a Administración: aprueba solicitudes, crea usuarios, quita accesos y activa el modo editor.</li></ul></div></div>'+
+   '<p class="rolnote">Solo el administrador principal puede hacer administrador a alguien.</p>';
   h+='<div class="mform"><h4>Crear usuario</h4>'
    +'<div class="gfield"><label for="mem">Correo</label><div class="gwrap"><input type="email" id="mem" placeholder="nombre@correo.cl" maxlength="120" autocomplete="off">'+GIC.mail+'</div></div>'
    +'<div class="gfield"><label for="mpw">Contraseña inicial</label><div class="gwrap"><input type="text" id="mpw" placeholder="La que le pasarás a la persona" maxlength="64" autocomplete="new-password" spellcheck="false">'+GIC.lock+'</div></div>'
