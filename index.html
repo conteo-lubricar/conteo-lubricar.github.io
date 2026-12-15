@@ -1435,6 +1435,7 @@ document.addEventListener('change',function(e){
   else if(t.id==='fe'){U.estado=t.value;U.limit=30;renderList()}
   else if(t.id==='fs'){U.scope=t.value;U.limit=30;renderList()}
   else if(t.id==='fo'){U.orden=t.value;renderList()}
+  else if(t.id==='isuc'){U.isuc=t.value;render()}
   else if(t.id==='gl'){U.gline=t.value;U.gsub='';U.gmed='';U.plimit=40;renderTabs()}
   else if(t.id==='gsb'){U.gsub=t.value;U.plimit=40;renderTabs()}
   else if(t.id==='gmd'){U.gmed=t.value;U.plimit=40;renderTabs()}
@@ -1606,15 +1607,18 @@ function adminHTML(){
    +(OWNER?'<div class="gfield"><label for="mro">Rol</label><select id="mro"><option value="user">Usuario</option><option value="admin">Administrador</option></select></div>':'<p class="muted" style="margin:0">Se crea con rol Usuario. Solo el administrador principal puede hacer administrador a alguien.</p>')
    +'<button class="btn pri" data-a="madd">Crear usuario y dar acceso</button><p id="merr" class="neg" style="min-height:18px;margin:0"></p></div></div>';
   var acc=h;h='';
-  var L=Object.keys(D.invs).map(function(k){return D.invs[k]}).sort(function(a,b){return b.created-a.created});
-  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Todos los inventarios ('+L.length+')</h3>';
-  if(!L.length)h+='<p class="muted" style="margin:6px 0 0">Todavía no hay inventarios.</p>';
+  var LA=Object.keys(D.invs).map(function(k){return D.invs[k]}).sort(function(a,b){return b.created-a.created});
+  var SF=U.isuc&&D.stores[U.isuc]?U.isuc:'',L=SF?LA.filter(function(i){return i.storeId===SF}):LA;
+  h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">'+(SF?'Inventarios de '+esc(D.stores[SF].name):'Todos los inventarios')+' ('+L.length+')</h3>'+
+   '<p class="muted" style="margin:2px 0 0">Del más reciente al más antiguo.</p>'+
+   '<label class="fl" style="margin:10px 0 4px"><span>Sucursal</span><select id="isuc"><option value="">Todas las sucursales ('+LA.length+')</option>'+Object.keys(D.stores).map(function(k){var n=LA.filter(function(i){return i.storeId===k}).length;return '<option value="'+esc(k)+'"'+(SF===k?' selected':'')+'>'+esc(D.stores[k].name)+' ('+n+')</option>'}).join('')+'</select></label>';
+  if(!L.length)h+='<p class="muted" style="margin:6px 0 0">'+(SF?'Esta sucursal todavía no tiene inventarios.':'Todavía no hay inventarios.')+'</p>';
   L.forEach(function(i){var s=D.stores[i.storeId]||{name:''},done=Object.keys(i.counts||{}).length;
     h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+' · '+dstr(i.created)+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">Abrir</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
   });
   h+='</div>';
   var at=U.atab||'acc';
-  return hd+adminTabs(at,L.length)+(at==='req'?hr:at==='inv'?h:acc);
+  return hd+adminTabs(at,LA.length)+(at==='req'?hr:at==='inv'?h:acc);
 }
 var AT_LAST=null,AT_IDX={req:0,acc:1,inv:2};
 function adminTabs(a,ni){
