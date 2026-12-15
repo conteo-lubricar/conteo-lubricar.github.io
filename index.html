@@ -423,32 +423,35 @@ function csvToAoa(buf){
 var NEED=[['sucursal','Sucursal'],['bodega','Bodega'],['tipoarticulo','Tipo artículo'],['linea','Linea'],['sublinea','Sublinea'],['marca','Marca'],['articulo','Artículo'],['sku','SKU'],['cantidadstock','Cantidad stock']];
 function guideErr(m){var e=new Error(m);e.guide=true;return e}
 function guideHTML(msg){
-  return (msg?'<b>'+esc(msg)+'</b>':'<b>Así descargas el archivo correcto de sbis.cl</b>')+
-   '<ol class="gd"><li>En sbis.cl abre el menú (las tres rayas, arriba a la izquierda) y toca <b>Organización</b>.</li>'+
-   '<li>Toca <b>Bodega</b>.</li>'+
-   '<li>Arriba, toca la pestaña <b>Bodegas</b>.</li>'+
-   '<li>Toca el botón naranja <b>Reportes</b> y luego <b>Stock de Bodega</b>.</li>'+
-   '<li>Deja marcado <b>Vertical</b>. En las bodegas, desmarca <b>Todas</b> y marca solo la bodega que vas a contar.</li>'+
-   '<li>Toca <b>Exportar CSV</b> (no el de Excel) y sube ese archivo aquí.</li></ol>';
+  return (msg?'<b>'+esc(msg)+'</b>':'<b>Así consigues la plantilla correcta de sbis.cl</b>')+
+   '<ol class="gd"><li>En sbis.cl abre el menú (las tres rayas, arriba a la izquierda) y toca <b>Logística</b>, luego <b>Inventario</b>.</li>'+
+   '<li>Toca la pestaña <b>Guía de inventario</b> y el botón azul con el signo <b>+</b>.</li>'+
+   '<li>Elige la <b>sucursal</b> y la <b>bodega</b> que vas a contar, deja la fecha de hoy y en <b>Tipo de inventario</b> elige <b>Completo</b>.</li>'+
+   '<li>En <b>Bloquear movimientos de inventario</b> marca <b>No</b>.</li>'+
+   '<li>Toca <b>Agregar</b>. Cuando aparezca «Registro realizado correctamente», toca <b>Descargar Plantilla</b>.</li>'+
+   '<li>Sube ese archivo CSV aquí. No lo abras ni lo edites antes.</li></ol>';
 }
-/* ---------- lectura del archivo de stock (solo el CSV «Stock de Bodega» de sbis) ---------- */
+function isPlan(i){return !!(i&&i.ix&&i.ix.actual>=0)}
+function asc(t){return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7e]/g,'')}
+/* ---------- lectura de la plantilla de la guía de inventario de sbis ---------- */
+var PNEED=[['id','ID'],['uso','Uso'],['linea','Linea'],['sublinea','Sublinea'],['marca','Marca'],['sku','SKU'],['nombre','Nombre'],['cantidadsistema','Cantidad sistema'],['cantidadactual','Cantidad actual']];
+var PKEY={id:'id',uso:'uso',linea:'linea',sublinea:'sublinea',marca:'marca',sku:'sku',nombre:'articulo',cantidadsistema:'cant',cantidadactual:'actual',comentario:'comentario',mermavencimiento:'mv',mermarobo:'mr',mermaotro:'mo',usointerno:'ui'};
 function parseXlsx(buf,fname){
-  if(!/\.csv$/i.test(fname||''))throw guideErr('Este archivo no sirve. Hay que subir el CSV del reporte «Stock de Bodega» de sbis.');
-  var sn='reporte-stock',aoa=csvToAoa(buf);
-  if(!aoa.length)throw guideErr('El archivo está vacío. Hay que subir el CSV del reporte «Stock de Bodega» de sbis.');
-  var hn=aoa[0].map(function(v){return norm(v)}),lack=NEED.filter(function(c){return hn.indexOf(c[0])<0}).map(function(c){return c[1]});
-  if(lack.length)throw guideErr('Este archivo no es el reporte «Stock de Bodega» en formato Vertical. Le faltan estas columnas: '+lack.join(', ')+'.');
-  var bi=hn.indexOf('bodega'),bs={};for(var z=1;z<aoa.length;z++){var bv=aoa[z][bi];if(bv!=null)bs[String(bv).trim()]=1}
-  var bl=Object.keys(bs);if(bl.length>1)throw guideErr('El archivo trae '+bl.length+' bodegas ('+bl.slice(0,3).join(', ')+(bl.length>3?'…':'')+'). Tiene que traer una sola, la que vas a contar.');
-  var h=aoa[0].map(function(v){return v==null?'':String(v)}),ix={bodega:-1,sublinea:-1,linea:-1,articulo:-1,sku:-1,cant:-1,fecha:-1,precio:-1};
-  h.forEach(function(v,k){var key=NORM[norm(v)];if(key&&ix[key]<0)ix[key]=k});
-  var miss=['articulo','sku','cant'].filter(function(k){return ix[k]<0}).map(function(k){return COLS[k]});
-  if(miss.length)throw new Error('Faltan columnas en el archivo: '+miss.join(', ')+'. Debe ser el reporte de stock del ERP.');
-  if(/\.(csv|txt)$/i.test(fname||'')){[ix.cant,ix.precio].forEach(function(c){if(c<0)return;for(var q=1;q<aoa.length;q++){var v=aoa[q][c];if(typeof v==='string'&&v.trim()!==''){var t=v.trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'),n=Number(t);aoa[q][c]=isFinite(n)?n:v}}})}
+  var bad='Este archivo no sirve. Hay que subir la plantilla CSV de la guía de inventario de sbis.';
+  if(!/\.csv$/i.test(fname||''))throw guideErr(bad);
+  var aoa=csvToAoa(buf);
+  if(!aoa.length)throw guideErr('El archivo está vacío. Hay que subir la plantilla CSV de la guía de inventario de sbis.');
+  var hn=aoa[0].map(function(v){return norm(v)});
+  if(hn.indexOf('cantidadstock')>=0&&hn.indexOf('tipoarticulo')>=0)throw guideErr('Ese es el reporte «Stock de Bodega». Ahora hay que subir la plantilla de la guía de inventario.');
+  var lack=PNEED.filter(function(c){return hn.indexOf(c[0])<0}).map(function(c){return c[1]});
+  if(lack.length)throw guideErr('Este archivo no es la plantilla de la guía de inventario. Le faltan estas columnas: '+lack.join(', ')+'.');
+  var h=aoa[0].map(function(v){return v==null?'':String(v)}),ix={bodega:-1,fecha:-1,precio:-1,id:-1,uso:-1,linea:-1,sublinea:-1,marca:-1,sku:-1,articulo:-1,cant:-1,actual:-1,comentario:-1,mv:-1,mr:-1,mo:-1,ui:-1};
+  h.forEach(function(v,k){var key=PKEY[norm(v)];if(key&&ix[key]<0)ix[key]=k});
+  var c=ix.cant;for(var q=1;q<aoa.length;q++){var v=aoa[q][c];if(typeof v==='string'&&v.trim()!==''){var t=v.trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'),n=Number(t);aoa[q][c]=isFinite(n)?n:v}}
   var rows=aoa.slice(1).filter(function(r){return r[ix.sku]!=null||r[ix.articulo]!=null});
   rows.forEach(function(r){while(r.length<h.length)r.push(null)});
   if(!rows.length)throw new Error('El archivo no tiene productos.');
-  return {headers:h,ix:ix,rows:rows,sheet:sn,file:fname};
+  return {headers:h,ix:ix,rows:rows,sheet:'plantilla',file:fname};
 }
 function createInv(storeId,bodegaId,name,p){
   var id=uid('i');
@@ -457,11 +460,30 @@ function createInv(storeId,bodegaId,name,p){
   save();return id;
 }
 
-function negTxt(n){return 'En el inventario anterior (sbis) aparecía con -'+fmt(n)+' unidad'+(n===1?'':'es')}
+function negTxt(n){return 'En el inventario anterior (sbis) aparecia con -'+fmt(n)+' unidad'+(n===1?'':'es')}
+/* ---------- escritura de la plantilla para sbis ---------- */
+function planAoa(i){
+  var M=meta(),x=i.ix,out=[i.headers.slice()];
+  i.rows.forEach(function(r,k){
+    var m=M[k],c=i.counts[k],disc=!!(c&&c.d),fq=finalQty(m),raw=m.q>0?m.q:(m.ng>0?-m.ng:0),obs='';
+    if(disc&&fq===0&&raw<=0)return;
+    if(!disc&&fq===0&&raw===0)return;
+    if(disc)obs=fq>0?'Producto descontinuado con inventario':'Producto descontinuado';
+    if(m.ng>0)obs+=(obs?'. ':'')+negTxt(m.ng);
+    if(m.x)obs+=(obs?'. ':'')+'Agregado a mano en la app';
+    var row=r.slice();while(row.length<i.headers.length)row.push(null);
+    row[x.actual]=fq;if(x.comentario>=0)row[x.comentario]=asc(obs)||null;
+    out.push(row)});
+  return out;
+}
+function planCSV(i){
+  function f(v){if(v==null)return '';var t=String(v);return /[;"\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+  return planAoa(i).map(function(r){return r.map(f).join(';')}).join('\n')+'\n';
+}
 /* ---------- escritura del xlsx ---------- */
 function buildXlsx(i){
-  var M=meta(),aoa=[i.headers.slice().concat(['Observación'])];
-  i.rows.forEach(function(r,k){
+  var M=meta(),aoa=isPlan(i)?planAoa(i):[i.headers.slice().concat(['Observación'])];
+  if(!isPlan(i))i.rows.forEach(function(r,k){
     var m=M[k],c=i.counts[k],disc=!!(c&&c.d),fq=finalQty(m),obs='';
     if(disc&&fq===0)return;
     if(disc)obs='Producto descontinuado con inventario';
@@ -476,9 +498,9 @@ function buildXlsx(i){
   wb.Props={Title:'Nuevo inventario '+(bodegaName(i)||''),Author:i.resp||'',Subject:'Responsable del conteo: '+(i.resp||'')+(i.cargo?' ('+i.cargo+')':''),Company:'Lubricar'};
   return xlsxPost(XLSX.write(wb,{type:'array',bookType:'xlsx',bookSST:true}),ex);
 }
-async function saveFile(filename,data){
+async function saveFile(filename,data,mime){
   try{
-    var blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var blob=new Blob([data],{type:mime||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     var url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download=filename;document.body.appendChild(a);a.click();
     setTimeout(function(){URL.revokeObjectURL(url);a.remove()},4000);
@@ -486,6 +508,7 @@ async function saveFile(filename,data){
   }catch(e){toast('No se pudo descargar el archivo')}
 }
 function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')}
+function planName(i){var d=new Date(i.finishedAt||Date.now());return 'inventario-'+slug(bodegaName(i)||'bodega')+'-'+d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)+'.csv'}
 function fileBase(i){var d=new Date(i.finishedAt||Date.now());return 'reporte-stock-'+slug(bodegaName(i)||'bodega')+'-'+d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)}
 
 /* ---------- análisis ---------- */
@@ -944,7 +967,7 @@ function contarShell(){
 function filtered(){
   var i=inv(),q=U.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   var L=meta().filter(function(m){
-    if(U.scope==='stock'&&m.q<=0&&!i.counts[m.i]&&!q.length)return false;
+    if(U.scope==='stock'&&m.q<=0&&!(m.ng>0)&&!i.counts[m.i]&&!q.length)return false;
     if(U.linea&&m.l!==U.linea)return false;
     var c=!!i.counts[m.i];
     if(!q.length){if(U.estado==='pend'&&c)return false;if(U.estado==='hecho'&&!c)return false}
@@ -1090,7 +1113,7 @@ function varHTML(){
   var negN=all.filter(function(a){return a.m.ng>0}).length,negU2=all.reduce(function(t,a){return t+a.m.ng},0);
   var lineas={},marcas={};all.forEach(function(a){lineas[a.m.l]=1;marcas[a.m.k]=1});
   function pb(v,t){return '<button data-a="gmode" data-v="'+v+'" aria-pressed="'+(U.gmode===v)+'">'+t+'</button>'}
-  var h=(live?'':'<div class="card" style="margin-top:0"><div class="row"><span><b>Conteo terminado</b><br><span class="muted">Un solo xlsx con dos hojas, el nuevo inventario y el análisis de variaciones.</span></span><button class="btn pri" data-a="dlx">Descargar archivo del cierre (xlsx)</button></div></div>')+
+  var h=(live?'':'<div class="card" style="margin-top:0"><div class="row"><span><b>Conteo terminado</b><br><span class="muted">'+(isPlan(i)?'El CSV es la plantilla para subir a sbis. El xlsx trae el análisis de variaciones.':'Un solo xlsx con dos hojas, el nuevo inventario y el análisis de variaciones.')+'</span></span><span class="seg">'+(isPlan(i)?'<button class="btn pri" data-a="dlc">Descargar plantilla para sbis (CSV)</button><button class="btn" data-a="dlx">Descargar análisis (xlsx)</button>':'<button class="btn pri" data-a="dlx">Descargar archivo del cierre (xlsx)</button>')+'</span></div></div>')+
   '<div class="kpis k3"><div class="kpi wide"><b>'+diasTxt(i)+'</b><span>'+(live?'lleva contando':'que tomó el conteo')+' · '+diasDet(i)+'</span></div>'+
   kp(fmt(dif.length),'',pc(dif.length,cntN,false)+' de los '+fmt(cntN)+' productos contados','productos con diferencia')+
   kp(fmt(dn),dn<0?'neg':'',pc(dn,sysU,true)+' de las unidades del sistema','unidades faltantes')+
@@ -1127,7 +1150,7 @@ function cierreHTML(){
   }else if(i.status==='open'){
     h+='<div class="card"><b>Terminar el conteo y descargar</b><p class="muted" style="margin:4px 0 12px">Se descarga un solo xlsx con dos hojas, el nuevo inventario y el análisis de variaciones. Antes te pediré confirmar que terminaste de contar.</p><button class="btn pri" data-a="finish">Descargar nuevo inventario</button></div>';
   }else{
-    h+='<div class="card"><b>Conteo terminado el '+dstr(i.finishedAt)+'</b> <span class="chip">'+diasTxt(i)+'</span><p class="muted" style="margin:4px 0 12px">Productos sin contar: '+(i.uncounted==='zero'?'quedaron en 0':'mantienen el stock del sistema')+'. Si editas conteos, vuelve a descargar el archivo.</p><div class="seg"><button data-a="dlx" aria-pressed="true">Descargar archivo del cierre (xlsx)</button><button data-a="tab" data-t="var" aria-pressed="false">Ver análisis</button>'+(ce?'<button data-a="reopen" aria-pressed="false">Reabrir el conteo</button>':'')+'</div></div>';
+    h+='<div class="card"><b>Conteo terminado el '+dstr(i.finishedAt)+'</b> <span class="chip">'+diasTxt(i)+'</span><p class="muted" style="margin:4px 0 12px">Productos sin contar: '+(i.uncounted==='zero'?'quedaron en 0':'mantienen el stock del sistema')+'. Si editas conteos, vuelve a descargar el archivo.</p><div class="seg">'+(isPlan(i)?'<button data-a="dlc" aria-pressed="true">Descargar plantilla para sbis (CSV)</button><button data-a="dlx" aria-pressed="false">Descargar análisis (xlsx)</button>':'<button data-a="dlx" aria-pressed="true">Descargar archivo del cierre (xlsx)</button>')+'<button data-a="tab" data-t="var" aria-pressed="false">Ver análisis</button>'+(ce?'<button data-a="reopen" aria-pressed="false">Reabrir el conteo</button>':'')+'</div></div>';
   }
   return h;
 }
@@ -1142,7 +1165,7 @@ function finishModal(){
    '<label class="opt"><input type="checkbox" id="sure"><span>Confirmo que terminé de contar esta bodega. El conteo se puede reabrir y editar después.</span></label>',
    [{label:'Seguir contando'},{label:'Terminar y descargar',cls:'pri',id:'go',fn:function(o){
      if(!$('#sure',o).checked){toast('Marca la casilla para confirmar.');return false}
-     i.uncounted='zero';i.status='done';i.finishedAt=Date.now();save();U.tab='var';U.gfilter='';render();try{saveFile(fileBase(i)+'.xlsx',buildXlsx(i))}catch(er){toast('No se pudo generar el archivo: '+er.message)}}}]);
+     i.uncounted='zero';i.status='done';i.finishedAt=Date.now();save();U.tab='var';U.gfilter='';render();try{if(isPlan(i))saveFile(planName(i),planCSV(i),'text/csv;charset=utf-8');else saveFile(fileBase(i)+'.xlsx',buildXlsx(i))}catch(er){toast('No se pudo generar el archivo: '+er.message)}}}]);
 }
 
 /* ---------- nuevo inventario ---------- */
@@ -1150,7 +1173,7 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el CSV «Stock de Bodega» que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock de la bodega (CSV descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgala justo antes de empezar a contar.</p><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
    function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)};var g=$('#ng',o);if(g)g.onclick=function(){$('#ne',o).innerHTML=guideHTML('')}});
   async function go(o,demo){
@@ -1163,7 +1186,7 @@ function newInvModal(bodegaId){
         p={headers:H,ix:{bodega:0,sublinea:1,linea:2,articulo:3,sku:4,cant:5,fecha:6,precio:7},sheet:'reporte-stock-fecha',file:'reporte-stock-Linares-7.12.26.xlsx',
           rows:a.map(function(x){var d=null;if(x.u){var t=x.u.split('-');d=Date.UTC(+t[0],+t[1]-1,+t[2])/86400000+25569}return ['Linares',x.b,x.l,x.n,x.s,x.q,d,x.p]})};
       }else{
-        var f=$('#nf',o).files[0];if(!f){err.textContent='Elige el archivo CSV de stock que descargaste de sbis.cl.';return}
+        var f=$('#nf',o).files[0];if(!f){err.textContent='Elige la plantilla CSV de la guía de inventario que descargaste de sbis.cl.';return}
         p=parseXlsx(await f.arrayBuffer(),f.name);
       }
       var id=createInv(s.id,$('#nbd',o).value,($('#nn',o).value.trim()||def),p);
@@ -1173,7 +1196,7 @@ function newInvModal(bodegaId){
 }
 
 /* ---------- navegación ---------- */
-function openInv(id){U.view='inv';U.invId=id;U.tab=D.invs[id].status==='done'?'var':'contar';U.q='';U.limit=30;U.gfilter='';U.gline='';U.gsub='';U.gmarca='';U.gmed='';U.gq='';U.pview='all';U.estado='todos';METAID=null;render();window.scrollTo(0,0)}
+function openInv(id){U.view='inv';U.invId=id;U.tab=D.invs[id].status==='done'?'var':'contar';U.q='';U.limit=30;U.gfilter='';U.gline='';U.gsub='';U.gmarca='';U.gmed='';U.gq='';U.pview='all';U.estado='todos';U.scope=isPlan(D.invs[id])?'stock':'all';METAID=null;render();window.scrollTo(0,0)}
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',function(e){
@@ -1237,6 +1260,7 @@ document.addEventListener('click',function(e){
   else if(a==='delp'){var kk=+card.getAttribute('data-i');confirmBox('Quitar producto','Se quita este producto agregado a mano y su conteo. No se puede deshacer.','Quitar',function(){removeAdded(kk);renderTabs()},'bad')}
   else if(a==='finish'){var i7=inv();if(!resOk(i7)){var er=$('#rerr');if(er)er.textContent=resMsg(i7);var f=$((i7.resp||'').trim().split(/\s+/).filter(Boolean).length<2?'#rs':'#cg');if(f)f.focus();toast('Completa el responsable y su cargo para terminar.')}else finishModal()}
   else if(a==='reopen'){var i2=inv();i2.status='open';save();U.tab='contar';render()}
+  else if(a==='dlc'){var i4=inv();if(!resOk(i4)){U.tab='cierre';renderTabs();var er3=$('#rerr');if(er3)er3.textContent=resMsg(i4);toast('Completa el responsable y su cargo para descargar.');return}try{saveFile(planName(i4),planCSV(i4),'text/csv;charset=utf-8')}catch(er){toast('No se pudo generar el archivo: '+er.message)}}
   else if(a==='dlx'){var i3=inv();if(!resOk(i3)){U.tab='cierre';renderTabs();var er2=$('#rerr');if(er2)er2.textContent=resMsg(i3);toast('Completa el responsable y su cargo para descargar.');return}try{saveFile(fileBase(i3)+'.xlsx',buildXlsx(i3))}catch(er){toast('No se pudo generar el xlsx: '+er.message)}}
   else if(a==='dlc'){var i4=inv();saveFile('variaciones-'+slug(bodegaName(i4))+'-'+new Date(i4.finishedAt).toISOString().slice(0,10)+'.csv',variationsCSV(i4))}
   else if(a==='gmode'){U.gmode=t.getAttribute('data-v');U.plimit=40;renderTabs()}
