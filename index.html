@@ -595,7 +595,7 @@ function fileBase(i){var d=new Date(i.finishedAt||Date.now());return 'reporte-st
 /* ---------- análisis ---------- */
 function analysis(){
   var M=meta();
-  return M.map(function(m){var f=finalQty(m);return {m:m,sys:m.q,fin:f,diff:f-m.q,val:(f-m.q)*m.p,sysVal:m.q*m.p,counted:!!inv().counts[m.i],nf:!inv().counts[m.i]&&m.q>0}});
+  return M.map(function(m){var f=finalQty(m);return {m:m,sys:m.q,fin:f,diff:f-m.q,val:(f-m.q)*m.p,sysVal:m.q*m.p,counted:!!inv().counts[m.i],dc:!!(inv().counts[m.i]&&inv().counts[m.i].d),nf:!inv().counts[m.i]&&m.q>0}});
 }
 function groupKey(a){
   if(U.gmode==='linea')return a.m.l;
@@ -623,20 +623,21 @@ function scopeRows(){
   if(q)A=A.filter(function(a){return (a.m.n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()+' '+a.m.s.toLowerCase()).indexOf(q)>=0});
   if(U.pview==='nf')A=A.filter(function(a){return a.nf});
   else if(U.pview==='dif')A=A.filter(function(a){return a.diff!==0});
+  else if(U.pview==='dc')A=A.filter(function(a){return a.dc});
   return A;
 }
 function filtrosActivos(){return !!(U.gline||U.gsub||U.gmarca||U.guso||U.gmed||U.gq.trim()||U.pview!=='all')}
 function varTable(){
   var i=inv(),live=i.status!=='done',nfLab=live?'Sin contar aún':'No encontrado',h='';
   var rows=scopeRows(),prodMode=U.gmode==='prod';
-  var pvLab=U.pview==='dif'?'con diferencia':U.pview==='nf'?(live?'sin contar':'no encontrados'):'';
+  var pvLab=U.pview==='dc'?'descontinuados':U.pview==='dif'?'con diferencia':U.pview==='nf'?(live?'sin contar':'no encontrados'):'';
   var tl=filtrosActivos()?'Total de lo que ves':'Total de la bodega';
   if(prodMode){
     var P=rows.slice().sort(function(a,b){return Math.abs(b.val)-Math.abs(a.val)||Math.abs(b.diff)-Math.abs(a.diff)});
     var T={sys:0,fin:0,diff:0,val:0};P.forEach(function(a){T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.val+=a.val});
     h+='<div class="tw"><table><thead><tr><th>Producto</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th class="h-val">Valor de la diferencia ($)</th></tr></thead><tbody>';
     h+='<tr class="tot"><td>'+tl+' ('+fmt(P.length)+' productos)</td><td>'+fmt(T.sys)+'</td><td>'+fmt(T.fin)+'</td><td class="'+(T.diff<0?'neg':T.diff>0?'pos':'')+'">'+sgn(T.diff)+'</td><td class="'+(T.val<0?'neg':T.val>0?'pos':'')+'">'+money(T.val)+'</td></tr>';
-    P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.m.x?' · agregado a mano':'')+(a.m.ng>0?' · <span class="nftag">'+negTxt(a.m.ng)+'</span>':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
+    P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.dc?' · <span class="nftag">descontinuado</span>':'')+(a.m.x?' · agregado a mano':'')+(a.m.ng>0?' · <span class="nftag">'+negTxt(a.m.ng)+'</span>':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
     if(!P.length)h+='<tr><td colspan="5" class="muted">No hay productos con estos filtros.</td></tr>';
     h+='</tbody></table></div>'+(P.length>U.plimit?'<div style="text-align:center;margin-top:8px"><button class="btn" data-a="pmore">Mostrar más ('+fmt(P.length-U.plimit)+' restantes)</button> <button class="btn" data-a="pall">Mostrar todos</button></div>':'');
     return h;
@@ -1254,6 +1255,7 @@ function varHTML(){
   var sysV=all.reduce(function(s,a){return s+a.sysVal},0),finV=all.reduce(function(s,a){return s+a.fin*a.m.p},0);
   var cntN=all.filter(function(a){return a.counted}).length,sysU=all.reduce(function(t,a){return t+(a.sys>0?a.sys:0)},0);
   var nfl=all.filter(function(a){return a.nf}),nfU=nfl.reduce(function(t,a){return t+a.sys},0),nfV=nfl.reduce(function(t,a){return t+a.sysVal},0),nfLab=live?'Sin contar aún':'No encontrado';
+  var dcN=all.filter(function(a){return a.dc}).length;
   var negN=all.filter(function(a){return a.m.ng>0}).length,negU2=all.reduce(function(t,a){return t+a.m.ng},0);
   var lineas={},marcas={},usos={};all.forEach(function(a){lineas[a.m.l]=1;marcas[a.m.k]=1;if(a.m.t)usos[a.m.t]=1});
   function pb(v,t){return '<button data-a="gmode" data-v="'+v+'" aria-pressed="'+(U.gmode===v)+'">'+t+'</button>'}
@@ -1265,6 +1267,7 @@ function varHTML(){
   kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes')+
   kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes')+
   kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta')+
+  '<div class="kpi wide"><b>'+fmt(dcN)+'</b><span>producto'+(dcN===1?'':'s')+' marcado'+(dcN===1?'':'s')+' como descontinuado'+(dcN===1?'':'s')+'. Elige «Descontinuados» en Mostrar para ver la lista.</span></div>'+
   (negN?'<div class="kpi wide"><b>'+fmt(negN)+'</b><span>producto'+(negN===1?'':'s')+' aparecía'+(negN===1?'':'n')+' con saldo negativo en el inventario anterior de sbis (-'+fmt(negU2)+' unidades). Aquí se muestran en 0.</span></div>':'')+
   '<div class="kpi wide"><b>'+money(sysV)+'<i>→</i>'+money(finV)+'</b><span>valor del stock antes y después del conteo · <strong class="'+(finV<sysV?'neg':finV>sysV?'pos':'')+'">'+pc(finV-sysV,sysV,true)+'</strong></span></div></div>';
   function so(v,t,cur){return '<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(t)+'</option>'}
@@ -1277,7 +1280,7 @@ function varHTML(){
    '<label class="fl"><span>Sublínea de producto</span><select id="gsb">'+opts(subs,U.gsub,'Todas')+'</select></label>'+
    '<label class="fl"><span>Marca</span><select id="gm">'+opts(marcas,U.gmarca,'Todas')+'</select></label>'+(isPlan(i)?'<label class="fl"><span>Tipo de producto</span><select id="gus">'+opts(usos,U.guso,'Todos')+'</select></label>':'')+
    '<label class="fl"><span>Medida de neumático</span><select id="gmd">'+opts(meds,U.gmed,'Todas')+'</select></label></div>'+
-   '<div class="fl"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Mostrar</span><div class="seg">'+[['all','Todos'],['dif','Con diferencia'],['nf',live?'Sin contar':'No encontrados']].map(function(o){return '<button data-a="pview" data-v="'+o[0]+'" aria-pressed="'+(U.pview===o[0])+'">'+o[1]+'</button>'}).join('')+'</div></div>'+
+   '<div class="fl"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Mostrar</span><div class="seg">'+[['all','Todos'],['dif','Con diferencia'],['dc','Descontinuados ('+fmt(dcN)+')'],['nf',live?'Sin contar':'No encontrados']].map(function(o){return '<button data-a="pview" data-v="'+o[0]+'" aria-pressed="'+(U.pview===o[0])+'">'+o[1]+'</button>'}).join('')+'</div></div>'+
    '<div class="fl" style="margin:10px 0"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Agrupar por</span><div class="seg">'+pb('linea','Línea de producto')+pb('sub','Sublínea de producto')+pb('marca','Marca')+pb('medida','Medida de neumático')+pb('prod','Producto')+'</div></div>'+
    '<p class="muted" style="margin:0 0 8px">'+(isPlan(i)?'La marca y el tipo de producto vienen de la plantilla de sbis.':'La marca se toma del nombre del producto, porque el archivo del ERP no trae esa columna.')+'</p>'+
    '<div id="vres">'+varTable()+'</div></div>';
@@ -1415,7 +1418,7 @@ document.addEventListener('click',function(e){
     if(U.gmode==='linea')U.gline=k2;else if(U.gmode==='sub'){var pp=k2.split(' › ');U.gline=pp[0];U.gsub=pp.slice(1).join(' › ')}else if(U.gmode==='marca')U.gmarca=k2;else if(U.gmode==='medida')U.gmed=k2;
     U.gmode='prod';U.plimit=40;renderTabs();window.scrollTo(0,0)}
   else if(a==='gclear'){U.gline='';U.gsub='';U.gmarca='';U.guso='';U.gmed='';U.gq='';U.pview='all';U.plimit=40;renderTabs()}
-  else if(a==='pview'){U.pview=t.getAttribute('data-v');U.plimit=40;renderTabs()}
+  else if(a==='pview'){U.pview=t.getAttribute('data-v');if(U.pview==='dc')U.gmode='prod';U.plimit=40;renderTabs()}
   else if(a==='pmore'){U.plimit+=60;renderTabs()}
 });
 document.addEventListener('input',function(e){
