@@ -380,12 +380,13 @@ function toast(t){var e=document.createElement('div');e.className='toast';e.text
 /* ---------- datos ---------- */
 function seed(){
   var d={stores:{},invs:{}};
-  STORES.forEach(function(s){d.stores[s.id]={id:s.id,name:s.name,sub:s.sub,bodegas:[{id:'b-'+s.id,name:s.bodega||'Bodega general'}]}});
+  STORES.forEach(function(s){d.stores[s.id]={id:s.id,name:s.name,sub:s.sub,bodegas:[{id:'b-'+s.id,name:s.bodega||('Bodega '+s.name)}]}});
   return d;
 }
 function fresh(){return {stores:seed().stores,invs:{}}}
+function renDef(st){var ch=false;Object.keys(st||{}).forEach(function(k){var x=st[k];(x.bodegas||[]).forEach(function(b){if(b.name==='Bodega general'){b.name='Bodega '+x.name;ch=true}})});return ch}
 function load(){
-  try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.stores)return d}}catch(e){}
+  try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.stores){renDef(d.stores);return d}}}catch(e){}
   return seed();
 }
 function save(){clearTimeout(saveT);saveT=setTimeout(flush,400)}
@@ -1406,7 +1407,7 @@ function refreshCards(keys){
   keys.forEach(function(k){var el=$('.pc[data-i="'+k+'"]');if(!el||el.contains(document.activeElement))return;var m=M[+k];if(m)el.outerHTML=cardHTML(m)});
   renderTabsOnly();
 }
-function fixStores(o){var b=seed().stores;STORES.forEach(function(s){if(!o[s.id])o[s.id]=b[s.id]});return o}
+function fixStores(o){var b=seed().stores;STORES.forEach(function(s){if(!o[s.id])o[s.id]=b[s.id]});if(renDef(o))setTimeout(save,300);return o}
 function onStores(d,pending,fromCache){
   if(d&&d.json){
     if(d.json===STORES_SYN){STORES_READY=true;return}
