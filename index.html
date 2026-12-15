@@ -173,7 +173,7 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .gd{margin:8px 0 0;padding-left:22px;color:var(--ink);font:400 13.5px/1.5 var(--f-body)}
 .gd li{margin:4px 0}
 .dc{display:flex;align-items:center;gap:10px;margin:14px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font:600 14px var(--f-body)}
-.dc input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0}
+.dc input{width:22px;height:22px;accent-color:var(--bad);flex:none;margin:0}
 .dc small{display:block;font:400 12px var(--f-body);color:var(--muted)}
 .locs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .lc span{display:block;font:600 11.5px var(--f-body);color:var(--muted);margin-bottom:2px}
@@ -947,7 +947,7 @@ function cardHTML(m){
   return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div></div><div style="text-align:right">'+sys+'<div style="margin-top:4px">'+res+'</div></div></div>'+
    '<div class="lblrow">Dónde está en la bodega <span class="muted">(opcional)</span></div><div class="locs">'+['Pasillo','Estante','Nivel'].map(function(n,k){var ex=['2','B','3'][k];return '<label class="lc"><span>'+n+'</span><input type="text" data-f="loc" data-k="'+k+'" placeholder="Ej. '+ex+'" value="'+esc((loc.split('-')[k]||'').trim())+'" maxlength="6"></label>'}).join('')+'</div>'+
    '<div class="lblrow">Cantidad que contaste</div><div class="ctl"><div class="stp"><button data-a="dec" aria-label="Restar uno">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-num="1" data-f="q" placeholder="0" value="'+(c?c.q:'')+'"><button data-a="inc" aria-label="Sumar uno">+</button></div>'+
-   '<label class="dc"><input type="checkbox" data-f="disc"'+(c&&c.d?' checked':'')+'><span>Producto descontinuado<small>Ya no se vende ni se compra. Marca esta casilla y toca «'+(c?'Actualizar':'Confirmar')+'» para guardarla.</small></span></label>'+
+   '<label class="dc"><input type="checkbox" data-f="disc"'+(c&&c.d?' checked':'')+'><span>Producto descontinuado<small>Ya no se vende ni se compra. Marca esta casilla y toca «'+(c?'Actualizar':'Confirmar')+'»; si no hay unidades, no necesitas escribir 0.</small></span></label>'+
    '<button class="btn pri" data-a="ok">'+(c?'Actualizar':'Confirmar')+'</button>'+(c?'<button class="btn" data-a="clr">Borrar</button>':'')+(m.x?'<button class="btn" data-a="delp">Quitar producto</button>':'')+'</div></div>';
 }
 function renderList(){
@@ -1031,9 +1031,10 @@ function removeAdded(k){
 function readLoc(card){var v=[].map.call(card.querySelectorAll('[data-f=loc]'),function(e){return e.value.trim().replace(/-/g,'')});return v.some(Boolean)?v.join('-'):''}
 function confirmCount(card){
   var i=inv(),k=+card.getAttribute('data-i'),qv=$('[data-f=q]',card).value.trim();
+  var dk=$('[data-f=disc]',card);
+  if(qv===''&&dk&&dk.checked)qv='0';
   if(qv===''){toast('Escribe la cantidad contada. Si no hay nada, escribe 0.');return}
   if(!/^\d+$/.test(qv)){toast('La cantidad debe ser un número entero, sin decimales.');return}
-  var dk=$('[data-f=disc]',card);
   i.counts[k]={q:parseInt(qv,10),t:Date.now(),u:ME};
   if(dk&&dk.checked)i.counts[k].d=true;
   i.locs[k]=readLoc(card);
