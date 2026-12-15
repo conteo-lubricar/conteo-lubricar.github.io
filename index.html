@@ -238,9 +238,16 @@ tr.nfrow td{background:var(--bad-soft)}
 .warn.caution b{color:var(--bad)}
 .warn{background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:14px;max-width:90vw}
-.mtabs{display:flex;gap:4px;margin:0 0 14px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
-.mtabs button{flex:1;border:0;background:none;color:var(--muted);border-radius:10px;padding:11px 8px;cursor:pointer;font:700 15px var(--f-body);min-height:44px}
-.mtabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.mtabs{position:relative;display:flex;margin:0 0 16px;border-bottom:1px solid var(--line)}
+.mtabs button{flex:1;border:0;background:none;color:var(--muted);padding:10px 8px 12px;cursor:pointer;font:600 14px var(--f-body);letter-spacing:.02em;min-height:44px;transition:color .2s}
+.mtabs button[aria-selected=true]{color:var(--ink)}
+.mtabs::after{content:"";position:absolute;left:0;bottom:-1px;width:50%;height:2px;background:var(--accent);border-radius:2px;transform:translateX(0)}
+.mtabs[data-on=dash]::after{transform:translateX(100%)}
+.mtabs.go[data-on=dash]::after{animation:mtR .28s cubic-bezier(.4,0,.2,1)}
+.mtabs.go[data-on=home]::after{animation:mtL .28s cubic-bezier(.4,0,.2,1)}
+@keyframes mtR{from{transform:translateX(0)}to{transform:translateX(100%)}}
+@keyframes mtL{from{transform:translateX(100%)}to{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.mtabs::after{animation:none!important}}
 .run{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .run button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:8px 14px;cursor:pointer;font:600 13px var(--f-body);text-align:left;min-height:38px}
 .run button i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
@@ -863,7 +870,8 @@ function dashHTML(){
   h+='</tbody></table></div><p class="muted" style="margin:8px 0 0">'+(DASH.by==='bodega'?'Toca una bodega para abrir su inventario. ':'')+'Diferencia = contado menos sistema. Negativo es faltante y positivo es sobrante.</p>';
   return h;
 }
-function mainTabs(a){return '<nav class="mtabs" role="tablist"><button role="tab" data-a="home" aria-selected="'+(a==='home')+'">Principal</button><button role="tab" data-a="dash" aria-selected="'+(a==='dash')+'">Variaciones</button></nav>'}
+var MT_LAST=null;
+function mainTabs(a){var go=MT_LAST&&MT_LAST!==a;MT_LAST=a;return '<nav class="mtabs'+(go?' go':'')+'" data-on="'+a+'" role="tablist"><button role="tab" data-a="home" aria-selected="'+(a==='home')+'">Principal</button><button role="tab" data-a="dash" aria-selected="'+(a==='dash')+'">Variaciones</button></nav>'}
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
   var h='<header class="head"><h1>Conteo de inventario</h1></header>'+mainTabs('home');
