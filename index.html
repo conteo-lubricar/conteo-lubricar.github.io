@@ -559,7 +559,7 @@ function planAoa(i){
 }
 function planCSV(i){
   function f(v){if(v==null)return '';var t=String(v);return /[;"\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
-  return planAoa(i).map(function(r){return r.map(f).join(';')}).join('\n')+'\n';
+  return planAoa(i).map(function(r){return r.map(f).join(';')}).join('\r\n')+'\r\n';
 }
 /* ---------- escritura del xlsx ---------- */
 function buildXlsx(i){
@@ -589,7 +589,7 @@ async function saveFile(filename,data,mime){
   }catch(e){toast('No se pudo descargar el archivo')}
 }
 function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')}
-function planName(i){var d=new Date(i.finishedAt||Date.now());return 'inventario-'+slug(bodegaName(i)||'bodega')+'-'+d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)+'.csv'}
+function planName(i){return 'reajuste_planilla_'+slug(bodegaName(i)||'bodega').toLowerCase().replace(/-/g,'_')+'.csv'}
 function fileBase(i){var d=new Date(i.finishedAt||Date.now());return 'reporte-stock-'+slug(bodegaName(i)||'bodega')+'-'+d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)}
 
 /* ---------- análisis ---------- */
