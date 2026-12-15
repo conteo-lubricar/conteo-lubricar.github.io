@@ -379,8 +379,8 @@ function bodegaName(i){var s=D.stores[i.storeId];if(!s)return '';var b=s.bodegas
 function buildMeta(i){
   var x=i.ix,out=[];
   for(var k=0;k<i.rows.length;k++){
-    var r=i.rows[k],n=fixText(r[x.articulo]),l=x.linea>=0?fixText(r[x.linea]):'',b=x.sublinea>=0?fixText(r[x.sublinea]):'';
-    out.push({i:k,n:n,s:String(r[x.sku]==null?'':r[x.sku]),l:l||'(sin línea de producto)',b:b||'(sin sublínea)',q:Number(r[x.cant])||0,
+    var r=i.rows[k],raw=Number(r[x.cant])||0,n=fixText(r[x.articulo]),l=x.linea>=0?fixText(r[x.linea]):'',b=x.sublinea>=0?fixText(r[x.sublinea]):'';
+    out.push({i:k,n:n,s:String(r[x.sku]==null?'':r[x.sku]),l:l||'(sin línea de producto)',b:b||'(sin sublínea)',q:raw<0?0:raw,ng:raw<0?-raw:0,
       p:x.precio>=0?(Number(r[x.precio])||0):0,x:!!(i.extra&&i.extra[k]),m:medida(n),k:marca(n),f:x.fecha>=0?r[x.fecha]:null});
   }
   return out;
@@ -449,14 +449,15 @@ function createInv(storeId,bodegaId,name,p){
   save();return id;
 }
 
+function negTxt(n){return 'En el inventario anterior (sbis) aparecía con -'+fmt(n)+' unidad'+(n===1?'':'es')}
 /* ---------- escritura del xlsx ---------- */
 function buildXlsx(i){
   var M=meta(),aoa=[i.headers.slice().concat(['Observación'])];
   i.rows.forEach(function(r,k){
     var m=M[k],c=i.counts[k],disc=!!(c&&c.d),fq=finalQty(m),obs='';
     if(disc&&fq===0)return;
-    if(!disc&&fq===0&&m.q<0){fq=m.q;obs='Saldo negativo que viene del archivo CSV original de sbis (no se encontró inventario)'}
-    else if(disc)obs='Producto descontinuado con inventario';
+    if(disc)obs='Producto descontinuado con inventario';
+    if(m.ng>0)obs+=(obs?'. ':'')+negTxt(m.ng);
     var row=r.slice();row[i.ix.cant]=fq;row.push(obs);aoa.push(row)});
   var ws=XLSX.utils.aoa_to_sheet(aoa);
   if(i.ix.fecha>=0)for(var k=1;k<aoa.length;k++){var c=ws[XLSX.utils.encode_cell({r:k,c:i.ix.fecha})];if(c&&c.t==='n')c.z='m/d/yy h:mm'}
@@ -522,7 +523,7 @@ function varTable(){
     var T={sys:0,fin:0,diff:0,val:0};P.forEach(function(a){T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.val+=a.val});
     h+='<div class="tw"><table><thead><tr><th>Producto</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th class="h-val">Valor de la diferencia ($)</th></tr></thead><tbody>';
     h+='<tr class="tot"><td>'+tl+' ('+fmt(P.length)+' productos)</td><td>'+fmt(T.sys)+'</td><td>'+fmt(T.fin)+'</td><td class="'+(T.diff<0?'neg':T.diff>0?'pos':'')+'">'+sgn(T.diff)+'</td><td class="'+(T.val<0?'neg':T.val>0?'pos':'')+'">'+money(T.val)+'</td></tr>';
-    P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.m.x?' · agregado a mano':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
+    P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.m.x?' · agregado a mano':'')+(a.m.ng>0?' · <span class="nftag">'+negTxt(a.m.ng)+'</span>':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
     if(!P.length)h+='<tr><td colspan="5" class="muted">No hay productos con estos filtros.</td></tr>';
     h+='</tbody></table></div>'+(P.length>U.plimit?'<div style="text-align:center;margin-top:8px"><button class="btn" data-a="pmore">Mostrar más ('+fmt(P.length-U.plimit)+' restantes)</button> <button class="btn" data-a="pall">Mostrar todos</button></div>':'');
     return h;
@@ -556,6 +557,8 @@ function buildReport(i,extra){
    ['Productos sin contar',i.uncounted==='zero'?'Quedaron en 0':'Mantienen el stock del sistema'],['Productos agregados a mano',addedCount(i)],[],
    ['Productos con diferencia',dif.length],['Unidades faltantes',dn],['Unidades sobrantes',up],['Dinero perdido por faltantes (a precio base)',Math.round(vd)],['Valor de los sobrantes (a precio base)',Math.round(vu)],['Diferencia neta (a precio base)',Math.round(vu+vd)],
    ['Valor del stock según el sistema',Math.round(sysV)],['Valor del stock contado',Math.round(finV)]];
+  var negs=A.filter(function(a){return a.m.ng>0}),negU=negs.reduce(function(t,a){return t+a.m.ng},0);
+  if(negs.length)R.push(['Productos que aparecían con saldo negativo en sbis (se muestran en 0)',negs.length],['Unidades negativas del inventario anterior (sbis)',-negU]);
   if(sinPrecio)R.push(['Productos con diferencia sin precio base en el archivo (no suman dinero)',sinPrecio]);
   R.push([],['Sistema es el stock del archivo del ERP. Contado es lo confirmado en la app. Diferencia es Contado menos Sistema. Valor de la diferencia ($) es la diferencia por el precio base del archivo, en pesos, negativo si faltan unidades y positivo si sobran.']);
   var noteRow=R.length-1;
@@ -674,10 +677,10 @@ function xlsxPost(buf,ex){
   }catch(e){return buf}
 }
 function variationsCSV(i){
-  var A=analysis().filter(function(a){return a.diff!==0||a.sys!==0});
-  var L=['Linea;Sublinea;Medida;SKU;Articulo;StockSistema;StockContado;Diferencia;PrecioBase;ValorDiferencia;Contado;UbicacionEnBodega;AgregadoAMano;Descontinuado'];
+  var A=analysis().filter(function(a){return a.diff!==0||a.sys!==0||a.m.ng>0});
+  var L=['Linea;Sublinea;Medida;SKU;Articulo;StockSistema;StockContado;Diferencia;PrecioBase;ValorDiferencia;Contado;UbicacionEnBodega;AgregadoAMano;Descontinuado;Observacion'];
   A.forEach(function(a){var m=a.m;
-    L.push([m.l,m.b,m.m,m.s,m.n,a.sys,a.fin,a.diff,m.p,a.val,a.counted?'si':'no',i.locs[m.i]||'',m.x?'si':'no',(i.counts[m.i]&&i.counts[m.i].d)?'si':'no'].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(';'))});
+    L.push([m.l,m.b,m.m,m.s,m.n,a.sys,a.fin,a.diff,m.p,a.val,a.counted?'si':'no',i.locs[m.i]||'',m.x?'si':'no',(i.counts[m.i]&&i.counts[m.i].d)?'si':'no',m.ng>0?negTxt(m.ng):''].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(';'))});
   return '﻿'+L.join('\r\n');
 }
 
@@ -790,9 +793,10 @@ function dashSel(){
 function dashSave(){try{localStorage.setItem('conteo_panel_sel',JSON.stringify(DASH.sel))}catch(e){}}
 function latestInv(sid,bid){var best=null;Object.keys(D.invs).forEach(function(k){var i=D.invs[k];if(i.storeId===sid&&i.bodegaId===bid&&(!best||i.created>best.created))best=i});return best}
 function invAgg(i){
-  var x=i.ix||{},R=i.rows||[],o={n:R.length,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:Object.keys(i.counts||{}).length,lines:{}};
+  var x=i.ix||{},R=i.rows||[],o={n:R.length,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:Object.keys(i.counts||{}).length,lines:{},neg:0,negU:0};
   for(var k=0;k<R.length;k++){
-    var r=R[k],q=Number(r[x.cant])||0,c=i.counts[k],f=c?c.q:(i.uncounted==='zero'?0:q),d=f-q;
+    var r=R[k],q0=Number(r[x.cant])||0,q=q0<0?0:q0,c=i.counts[k],f=c?c.q:(i.uncounted==='zero'?0:q),d=f-q;
+    if(q0<0){o.neg++;o.negU+=-q0}
     var ln=(x.linea>=0?fixText(r[x.linea]):'')||'(sin línea de producto)';
     var g=o.lines[ln]||(o.lines[ln]={sys:0,fin:0,diff:0,n:0,nd:0});
     o.sys+=q;o.fin+=f;o.diff+=d;g.sys+=q;g.fin+=f;g.diff+=d;g.n++;
@@ -802,14 +806,14 @@ function invAgg(i){
   return o;
 }
 function dashData(){
-  var sel=dashSel(),B=allBodegas().filter(function(b){return sel[b.key]}),rows=[],T={bod:B.length,con:0,n:0,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:0},lines={},suc={};
+  var sel=dashSel(),B=allBodegas().filter(function(b){return sel[b.key]}),rows=[],T={neg:0,negU:0,bod:B.length,con:0,n:0,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:0},lines={},suc={};
   B.forEach(function(b){
     var i=latestInv(b.s,b.b),a=i?invAgg(i):null;
     rows.push({b:b,i:i,a:a});
     var sc=suc[b.s]||(suc[b.s]={name:b.sn,sys:0,fin:0,diff:0,nd:0,n:0,bod:0,con:0});sc.bod++;
     if(!a)return;
     sc.con++;sc.sys+=a.sys;sc.fin+=a.fin;sc.diff+=a.diff;sc.nd+=a.nd;sc.n+=a.n;
-    T.con++;T.n+=a.n;T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.fal+=a.fal;T.sob+=a.sob;T.nd+=a.nd;T.done+=a.done;
+    T.con++;T.neg+=a.neg;T.negU+=a.negU;T.n+=a.n;T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.fal+=a.fal;T.sob+=a.sob;T.nd+=a.nd;T.done+=a.done;
     Object.keys(a.lines).forEach(function(l){var g=a.lines[l],t=lines[l]||(lines[l]={name:l,sys:0,fin:0,diff:0,nd:0,n:0});t.sys+=g.sys;t.fin+=g.fin;t.diff+=g.diff;t.nd+=g.nd;t.n+=g.n});
   });
   return {rows:rows,T:T,lines:lines,suc:suc};
@@ -839,6 +843,7 @@ function dashHTML(){
     '<div class="kpi '+(T.diff<0?'bad':T.diff>0?'ok':'')+'"><b>'+sgn(T.diff)+'</b><span>diferencia neta (contado menos sistema)</span></div>'+
     '<div class="kpi"><b class="neg">'+fmt(T.fal)+'</b><span>unidades faltantes</span></div><div class="kpi"><b class="pos">'+fmt(T.sob)+'</b><span>unidades sobrantes</span></div>'+
     '<div class="kpi"><b>'+fmt(T.nd)+'</b><span>productos con diferencia</span></div></div>';
+  if(T.neg)h+='<p class="muted" style="margin:0 0 8px">'+fmt(T.neg)+' producto'+(T.neg===1?'':'s')+' aparecía'+(T.neg===1?'':'n')+' con saldo negativo en el inventario anterior de sbis (suman -'+fmt(T.negU)+' unidades). Aquí se muestran en 0.</p>';
   if(miss||live)h+='<p class="muted" style="margin:0 0 8px">'+(miss?miss+' bodega'+(miss===1?'':'s')+' elegida'+(miss===1?'':'s')+' no tiene'+(miss===1?'':'n')+' inventario y no suma'+(miss===1?'':'n')+'. ':'')+(live?live+' inventario'+(live===1?'':'s')+' sigue'+(live===1?'':'n')+' en curso, así que los productos sin contar no se ven como diferencia todavía.':'')+'</p>';
   h+='<div class="seg" style="margin:6px 0 10px"><button data-a="dby" data-v="sucursal" aria-pressed="'+(DASH.by==='sucursal')+'">Por sucursal</button><button data-a="dby" data-v="bodega" aria-pressed="'+(DASH.by==='bodega')+'">Por bodega</button><button data-a="dby" data-v="linea" aria-pressed="'+(DASH.by==='linea')+'">Por línea de producto</button></div>';
   var head='<th>'+(DASH.by==='sucursal'?'Sucursal':DASH.by==='bodega'?'Bodega':'Línea de producto')+'</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th>%</th><th>Prod. c/dif.</th>';
@@ -1073,6 +1078,7 @@ function varHTML(){
   var sysV=all.reduce(function(s,a){return s+a.sysVal},0),finV=all.reduce(function(s,a){return s+a.fin*a.m.p},0);
   var cntN=all.filter(function(a){return a.counted}).length,sysU=all.reduce(function(t,a){return t+(a.sys>0?a.sys:0)},0);
   var nfl=all.filter(function(a){return a.nf}),nfU=nfl.reduce(function(t,a){return t+a.sys},0),nfV=nfl.reduce(function(t,a){return t+a.sysVal},0),nfLab=live?'Sin contar aún':'No encontrado';
+  var negN=all.filter(function(a){return a.m.ng>0}).length,negU2=all.reduce(function(t,a){return t+a.m.ng},0);
   var lineas={},marcas={};all.forEach(function(a){lineas[a.m.l]=1;marcas[a.m.k]=1});
   function pb(v,t){return '<button data-a="gmode" data-v="'+v+'" aria-pressed="'+(U.gmode===v)+'">'+t+'</button>'}
   var h=(live?'':'<div class="card" style="margin-top:0"><div class="row"><span><b>Conteo terminado</b><br><span class="muted">Un solo xlsx con dos hojas, el nuevo inventario y el análisis de variaciones.</span></span><button class="btn pri" data-a="dlx">Descargar archivo del cierre (xlsx)</button></div></div>')+
@@ -1083,6 +1089,7 @@ function varHTML(){
   kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes')+
   kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes')+
   kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta')+
+  (negN?'<div class="kpi wide"><b>'+fmt(negN)+'</b><span>producto'+(negN===1?'':'s')+' aparecía'+(negN===1?'':'n')+' con saldo negativo en el inventario anterior de sbis (-'+fmt(negU2)+' unidades). Aquí se muestran en 0.</span></div>':'')+
   '<div class="kpi wide"><b>'+money(sysV)+'<i>→</i>'+money(finV)+'</b><span>valor del stock antes y después del conteo · <strong class="'+(finV<sysV?'neg':finV>sysV?'pos':'')+'">'+pc(finV-sysV,sysV,true)+'</strong></span></div></div>';
   function so(v,t,cur){return '<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(t)+'</option>'}
   var subs={},meds={};all.forEach(function(a){if(!U.gline||a.m.l===U.gline){subs[a.m.b]=1}if(a.m.m&&(!U.gline||a.m.l===U.gline))meds[a.m.m]=1});
