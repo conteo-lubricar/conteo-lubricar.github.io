@@ -170,6 +170,9 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .pc .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
 .pc .ctl{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .lblrow{font:600 12.5px var(--f-body);color:var(--ink);margin:12px 0 4px}
+.dc{display:flex;align-items:center;gap:10px;margin:14px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font:600 14px var(--f-body)}
+.dc input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0}
+.dc small{display:block;font:400 12px var(--f-body);color:var(--muted)}
 .locs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .lc span{display:block;font:600 11.5px var(--f-body);color:var(--muted);margin-bottom:2px}
 .lc input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
@@ -427,8 +430,13 @@ function createInv(storeId,bodegaId,name,p){
 
 /* ---------- escritura del xlsx ---------- */
 function buildXlsx(i){
-  var M=meta(),aoa=[i.headers.slice()];
-  i.rows.forEach(function(r,k){var row=r.slice();row[i.ix.cant]=finalQty(M[k]);aoa.push(row)});
+  var M=meta(),aoa=[i.headers.slice().concat(['Observación'])];
+  i.rows.forEach(function(r,k){
+    var m=M[k],c=i.counts[k],disc=!!(c&&c.d),fq=finalQty(m),obs='';
+    if(disc&&fq===0)return;
+    if(!disc&&fq===0&&m.q<0){fq=m.q;obs='Saldo negativo que viene del archivo CSV original de sbis (no se encontró inventario)'}
+    else if(disc)obs='Producto descontinuado con inventario';
+    var row=r.slice();row[i.ix.cant]=fq;row.push(obs);aoa.push(row)});
   var ws=XLSX.utils.aoa_to_sheet(aoa);
   if(i.ix.fecha>=0)for(var k=1;k<aoa.length;k++){var c=ws[XLSX.utils.encode_cell({r:k,c:i.ix.fecha})];if(c&&c.t==='n')c.z='m/d/yy h:mm'}
   var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,i.sheet||'reporte-stock-fecha');
@@ -646,9 +654,9 @@ function xlsxPost(buf,ex){
 }
 function variationsCSV(i){
   var A=analysis().filter(function(a){return a.diff!==0||a.sys!==0});
-  var L=['Linea;Sublinea;Medida;SKU;Articulo;StockSistema;StockContado;Diferencia;PrecioBase;ValorDiferencia;Contado;UbicacionEnBodega;AgregadoAMano'];
+  var L=['Linea;Sublinea;Medida;SKU;Articulo;StockSistema;StockContado;Diferencia;PrecioBase;ValorDiferencia;Contado;UbicacionEnBodega;AgregadoAMano;Descontinuado'];
   A.forEach(function(a){var m=a.m;
-    L.push([m.l,m.b,m.m,m.s,m.n,a.sys,a.fin,a.diff,m.p,a.val,a.counted?'si':'no',i.locs[m.i]||'',m.x?'si':'no'].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(';'))});
+    L.push([m.l,m.b,m.m,m.s,m.n,a.sys,a.fin,a.diff,m.p,a.val,a.counted?'si':'no',i.locs[m.i]||'',m.x?'si':'no',(i.counts[m.i]&&i.counts[m.i].d)?'si':'no'].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(';'))});
   return '﻿'+L.join('\r\n');
 }
 
@@ -833,12 +841,13 @@ function filtered(){
 }
 function cardHTML(m){
   var i=inv(),c=i.counts[m.i],loc=i.locs[m.i]||'',d=c?c.q-m.q:0;
-  if(!canEdit(i))return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div>'+(loc?'<div class="muted" style="margin-top:4px">Ubicación en la bodega: '+esc(loc)+'</div>':'')+'</div><div style="text-align:right"><div class="cnt"><span>Contado</span><b>'+(c?fmt(c.q):'—')+'</b></div></div></div></div>';
+  if(!canEdit(i))return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div>'+(loc?'<div class="muted" style="margin-top:4px">Ubicación en la bodega: '+esc(loc)+'</div>':'')+'</div><div style="text-align:right"><div class="cnt"><span>Contado</span><b>'+(c?fmt(c.q):'—')+'</b></div>'+(c&&c.d?'<div class="chip">Descontinuado</div>':'')+'</div></div></div>';
   var sys='';
-  var res=c?'<div class="cnt"><span>Contado</span><b>'+fmt(c.q)+'</b></div>':'';
+  var res=c?'<div class="cnt"><span>Contado</span><b>'+fmt(c.q)+'</b></div>'+(c.d?'<div class="chip" style="margin-top:4px">Descontinuado</div>':''):'';
   return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div></div><div style="text-align:right">'+sys+'<div style="margin-top:4px">'+res+'</div></div></div>'+
    '<div class="lblrow">Dónde está en la bodega <span class="muted">(opcional)</span></div><div class="locs">'+['Pasillo','Estante','Nivel'].map(function(n,k){var ex=['2','B','3'][k];return '<label class="lc"><span>'+n+'</span><input type="text" data-f="loc" data-k="'+k+'" placeholder="Ej. '+ex+'" value="'+esc((loc.split('-')[k]||'').trim())+'" maxlength="6"></label>'}).join('')+'</div>'+
    '<div class="lblrow">Cantidad que contaste</div><div class="ctl"><div class="stp"><button data-a="dec" aria-label="Restar uno">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-num="1" data-f="q" placeholder="0" value="'+(c?c.q:'')+'"><button data-a="inc" aria-label="Sumar uno">+</button></div>'+
+   '<label class="dc"><input type="checkbox" data-f="disc"'+(c&&c.d?' checked':'')+'><span>Producto descontinuado<small>Ya no se vende ni se compra. Marca esta casilla y toca «'+(c?'Actualizar':'Confirmar')+'» para guardarla.</small></span></label>'+
    '<button class="btn pri" data-a="ok">'+(c?'Actualizar':'Confirmar')+'</button>'+(c?'<button class="btn" data-a="clr">Borrar</button>':'')+(m.x?'<button class="btn" data-a="delp">Quitar producto</button>':'')+'</div></div>';
 }
 function renderList(){
@@ -890,7 +899,7 @@ function addProductModal(){
      if(!n){err.textContent='Escribe el nombre del producto.';return}
      if(!sku){err.textContent='Escribe el SKU del producto.';return}
      if(!l){err.textContent='Escribe o elige la línea de producto.';return}
-     if(q===''||isNaN(+q)||+q<0){err.textContent='Escribe la cantidad que contaste.';return}
+     if(!/^\d+$/.test(q)){err.textContent='Escribe la cantidad que contaste, como número entero.';return}
      if(pr!==''&&(isNaN(+pr)||+pr<0)){err.textContent='El precio debe ser un número.';return}
      var dup=M.filter(function(m){return m.s.toLowerCase()===sku.toLowerCase()})[0];
      if(dup){err.textContent='Ese SKU ya existe en el stock del ERP: «'+dup.n+'». Búscalo en la lista y cuéntalo ahí.';return}
@@ -905,7 +914,7 @@ function addProductModal(){
      if(x.precio>=0)r[x.precio]=pr===''?0:Number(pr);
      var idx=i.rows.length;i.rows.push(r);
      i.extra=i.extra||{};i.extra[idx]=1;
-     i.counts[idx]={q:Math.round(+q),t:Date.now(),u:ME};
+     i.counts[idx]={q:parseInt(q,10),t:Date.now(),u:ME};
      var loc=[].map.call(o.querySelectorAll('[data-ap=loc]'),function(e){return e.value.trim().replace(/-/g,'')});
      i.locs[idx]=loc.some(Boolean)?loc.join('-'):'';
      save();METAID=null;U.estado='todos';U.scope='all';U.linea='';U.q=sku;U.limit=30;
@@ -922,8 +931,11 @@ function removeAdded(k){
 function readLoc(card){var v=[].map.call(card.querySelectorAll('[data-f=loc]'),function(e){return e.value.trim().replace(/-/g,'')});return v.some(Boolean)?v.join('-'):''}
 function confirmCount(card){
   var i=inv(),k=+card.getAttribute('data-i'),qv=$('[data-f=q]',card).value.trim();
-  if(qv===''||isNaN(+qv)||+qv<0){toast('Escribe la cantidad contada. Si no hay nada, escribe 0.');return}
-  i.counts[k]={q:Math.round(+qv),t:Date.now(),u:ME};
+  if(qv===''){toast('Escribe la cantidad contada. Si no hay nada, escribe 0.');return}
+  if(!/^\d+$/.test(qv)){toast('La cantidad debe ser un número entero, sin decimales.');return}
+  var dk=$('[data-f=disc]',card);
+  i.counts[k]={q:parseInt(qv,10),t:Date.now(),u:ME};
+  if(dk&&dk.checked)i.counts[k].d=true;
   i.locs[k]=readLoc(card);
   save();
   var fl=filtered().some(function(m){return m.i===k});if(fl){card.outerHTML=cardHTML(meta()[k]);renderTabsOnly()}else{renderTabs()}
@@ -1108,7 +1120,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('input',function(e){
   var t=e.target;
-  if(t.getAttribute&&t.getAttribute('data-num')){var c=t.value.replace(/\D/g,'');if(c!==t.value)t.value=c}
+  if(t.getAttribute&&t.getAttribute('data-num')){var c0=t.value,dp=/[.,]/.test(c0),c=c0.split(/[.,]/)[0].replace(/\D/g,'');if(dp)toast('Solo números enteros, sin decimales.');if(c!==c0)t.value=c}
   if(t.id==='q'){U.q=t.value;U.limit=30;renderList()}
   else if(t.id==='gq'){U.gq=t.value;U.plimit=40;var vr=$('#vres');if(vr)vr.innerHTML=varTable()}
   else if(t.id==='rs'){inv().resp=t.value;save()}
