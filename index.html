@@ -314,6 +314,8 @@ tr.nfrow td{background:var(--bad-soft)}
 @media (prefers-reduced-motion:reduce){.mtabs::after{animation:none!important}}
 .run{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .run button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:8px 14px;cursor:pointer;font:600 13px var(--f-body);text-align:left;min-height:38px}
+.run button.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.run button.ok i{background:var(--ok)}
 .run button i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;min-height:34px}
@@ -1024,10 +1026,12 @@ function mainTabs(a){var go=MT_LAST&&MT_LAST!==a;MT_LAST=a;return '<nav class="m
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
   var h='<header class="head"><h1>Conteo de inventario</h1></header>'+mainTabs('home');
-  if(open.length){
+  var nr=ADMIN?reqCount():0;
+  if(open.length||nr){
     h+='<div class="run">';
     open.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
       h+='<button data-a="openinv" data-id="'+i.id+'" title="Continuar el conteo"><i></i>En curso · '+esc(s.name)+' · '+esc(bodegaName(i))+' ›</button>'});
+    if(nr)h+='<button class="ok" data-a="admin" title="Revisar las solicitudes en Administración"><i></i>Pendiente · '+nr+(nr===1?' usuario por aprobar':' usuarios por aprobar')+' ›</button>';
     h+='</div>';
   }
   h+=tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
