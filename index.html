@@ -1360,7 +1360,7 @@ document.addEventListener('click',function(e){
     modal('<h2>Renombrar bodega</h2><input type="text" id="rn" value="'+esc(bb.name)+'" maxlength="60">',[{label:'Cancelar'},{label:'Guardar',cls:'pri',fn:function(o){var v=$('#rn',o).value.trim();if(!v)return false;bb.name=v;save();render()}}])}
   else if(a==='delb'){var s3=store(),bid=t.getAttribute('data-b');confirmBox('Eliminar bodega','Se elimina la bodega vacía. No tiene inventarios.','Eliminar',function(){s3.bodegas=s3.bodegas.filter(function(b){return b.id!==bid});save();render()},'bad')}
   else if(a==='delinv'){if(!ADMIN)return;var id=t.getAttribute('data-id');confirmBox('Borrar inventario','Se borra el inventario y todos sus conteos para todas las personas con acceso. No se puede deshacer. ¿Seguro?','Borrar',function(){delete D.invs[id];save();render()},'bad')}
-  else if(a==='admin'){if(!ADMIN)return;U.view='admin';U.atab=reqCount()?'req':'acc';AT_LAST=null;MEMBERS=null;render();window.scrollTo(0,0)}
+  else if(a==='admin'){if(!ADMIN)return;U.view='admin';U.atab='acc';AT_LAST=null;MEMBERS=null;render();window.scrollTo(0,0)}
   else if(a==='atab'){if(!ADMIN)return;U.atab=t.getAttribute('data-t');render();window.scrollTo(0,0)}
   else if(a==='logout'){clearTimeout(saveT);flush();window.LubAuth.signOut()}
   else if(a==='madd'){if(!ADMIN)return;var me=$('#mem').value.trim().toLowerCase(),mr=$('#mro')?$('#mro').value:'user',mer=$('#merr');
