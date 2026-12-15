@@ -238,6 +238,12 @@ tr.nfrow td{background:var(--bad-soft)}
 .warn.caution b{color:var(--bad)}
 .warn{background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13.5px;margin:10px 0}
 .toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:14px;max-width:90vw}
+.mtabs{display:flex;gap:4px;margin:0 0 14px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.mtabs button{flex:1;border:0;background:none;color:var(--muted);border-radius:10px;padding:11px 8px;cursor:pointer;font:700 15px var(--f-body);min-height:44px}
+.mtabs button[aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.run{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.run button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:8px 14px;cursor:pointer;font:600 13px var(--f-body);text-align:left;min-height:38px}
+.run button i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;min-height:34px}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -810,7 +816,7 @@ function dashData(){
 }
 function dcls(v){return v<0?'neg':v>0?'pos':''}
 function dashHTML(){
-  var sel=dashSel(),h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>Panel de variaciones</h1><p class="sub">Compara lo contado con el stock de sbis en varias bodegas a la vez. Se usa el último inventario de cada bodega.</p></header>';
+  var sel=dashSel(),h='<header class="head"><h1>Variaciones</h1></header>'+mainTabs('dash')+'<p class="sub" style="margin:0 0 12px"><p class="sub">Compara lo contado con el stock de sbis en varias bodegas a la vez. Se usa el último inventario de cada bodega.</p>';
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Qué quieres ver</h3><p class="muted" style="margin:4px 0 8px">Toca una sucursal para elegir todas sus bodegas, o toca cada bodega. Lo que elijas queda guardado en este teléfono.</p>'+
     '<div class="seg" style="margin-bottom:10px"><button data-a="dall" aria-pressed="false">Todas las bodegas</button><button data-a="dnone" aria-pressed="false">Ninguna</button></div>';
   STORES.forEach(function(st){
@@ -852,18 +858,17 @@ function dashHTML(){
   h+='</tbody></table></div><p class="muted" style="margin:8px 0 0">'+(DASH.by==='bodega'?'Toca una bodega para abrir su inventario. ':'')+'Diferencia = contado menos sistema. Negativo es faltante y positivo es sobrante.</p>';
   return h;
 }
+function mainTabs(a){return '<nav class="mtabs" role="tablist"><button role="tab" data-a="home" aria-selected="'+(a==='home')+'">Principal</button><button role="tab" data-a="dash" aria-selected="'+(a==='dash')+'">Variaciones</button></nav>'}
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
-  var h='<header class="head"><h1>Conteo de inventario</h1></header>'+tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
-  var rq=ADMIN?reqCount():0;
-  if(rq)h+='<div class="card" style="border-color:var(--accent)"><div class="inv"><div><b>'+(rq===1?'1 usuario espera tu aprobación':rq+' usuarios esperan tu aprobación')+'</b><div class="muted">Revísalos en Administración.</div></div><button class="btn sm pri" data-a="admin">Revisar</button></div></div>';
+  var h='<header class="head"><h1>Conteo de inventario</h1></header>'+mainTabs('home');
   if(open.length){
-    h+='<div class="card"><b>Conteos en curso</b>';
+    h+='<div class="run">';
     open.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
-      h+='<div class="inv"><div><b>'+esc(i.name)+'</b><div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+'</div></div><button class="btn sm pri" data-a="openinv" data-id="'+i.id+'">Continuar</button></div>'});
+      h+='<button data-a="openinv" data-id="'+i.id+'" title="Continuar el conteo"><i></i>En curso · '+esc(s.name)+' · '+esc(bodegaName(i))+' ›</button>'});
     h+='</div>';
   }
-  h+='<div class="card"><div class="inv"><div><b>Panel de variaciones</b><div class="muted">Ve las diferencias de varias bodegas y sucursales a la vez.</div></div><button class="btn sm pri" data-a="dash">Abrir panel</button></div></div>';
+  h+=tip(1,'Elige la tienda donde vas a contar, o continúa un conteo en curso.');
   h+='<div class="grid">';
   STORES.forEach(function(st){
     var s=D.stores[st.id];if(!s)return;
