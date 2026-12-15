@@ -334,7 +334,7 @@ var COLS={bodega:'Bodega',sublinea:'Sublinea',linea:'Linea',articulo:'Articulo',
 var NORM={bodega:'bodega',sublinea:'sublinea',linea:'linea',articulo:'articulo',sku:'sku',cantidadstock:'cant',fechaultimomovimiento:'fecha',preciobasearticulo:'precio'};
 var D=fresh();
 var U={view:'home',storeId:null,invId:null,tab:'contar',scope:'all',linea:'',estado:'todos',orden:'linea',q:'',limit:30,
-  gmode:'linea',gline:'',gsub:'',gmarca:'',gmed:'',gq:'',gfilter:'',pview:'all',plimit:40};
+  gmode:'linea',gline:'',gsub:'',gmarca:'',guso:'',gmed:'',gq:'',gfilter:'',pview:'all',plimit:40};
 var META=null,METAID=null,toastT=null,saveT=null;
 
 /* ---------- utilidades ---------- */
@@ -389,7 +389,7 @@ function buildMeta(i){
   for(var k=0;k<i.rows.length;k++){
     var r=i.rows[k],raw=Number(r[x.cant])||0,n=fixText(r[x.articulo]),l=x.linea>=0?fixText(r[x.linea]):'',b=x.sublinea>=0?fixText(r[x.sublinea]):'';
     out.push({i:k,n:n,s:String(r[x.sku]==null?'':r[x.sku]),l:l||'(sin línea de producto)',b:b||'(sin sublínea)',q:raw<0?0:raw,ng:raw<0?-raw:0,
-      p:x.precio>=0?(Number(r[x.precio])||0):0,x:!!(i.extra&&i.extra[k]),m:medida(n),k:marca(n),f:x.fecha>=0?r[x.fecha]:null});
+      p:x.precio>=0?(Number(r[x.precio])||0):0,x:!!(i.extra&&i.extra[k]),m:medida(n),k:(x.marca>=0&&r[x.marca]!=null&&String(r[x.marca]).trim()!==''?fixText(r[x.marca]):marca(n)),t:(x.uso>=0&&r[x.uso]!=null?fixText(r[x.uso]):''),f:x.fecha>=0?r[x.fecha]:null});
   }
   return out;
 }
@@ -424,12 +424,12 @@ var NEED=[['sucursal','Sucursal'],['bodega','Bodega'],['tipoarticulo','Tipo art�
 function guideErr(m){var e=new Error(m);e.guide=true;return e}
 function guideHTML(msg){
   return (msg?'<b>'+esc(msg)+'</b>':'<b>Así consigues la plantilla correcta de sbis.cl</b>')+
-   '<ol class="gd"><li>En sbis.cl abre el menú (las tres rayas, arriba a la izquierda) y toca <b>Logística</b>, luego <b>Inventario</b>.</li>'+
-   '<li>Toca la pestaña <b>Guía de inventario</b> y el botón azul con el signo <b>+</b>.</li>'+
-   '<li>Elige la <b>sucursal</b> y la <b>bodega</b> que vas a contar, deja la fecha de hoy y en <b>Tipo de inventario</b> elige <b>Completo</b>.</li>'+
-   '<li>En <b>Bloquear movimientos de inventario</b> marca <b>No</b>.</li>'+
-   '<li>Toca <b>Agregar</b>. Cuando aparezca «Registro realizado correctamente», toca <b>Descargar Plantilla</b>.</li>'+
-   '<li>Sube ese archivo CSV aquí. No lo abras ni lo edites antes.</li></ol>';
+   '<ol class="gd"><li>En sbis.cl abre el menú (las tres rayas, arriba a la izquierda), toca <b>Logística</b> y luego <b>Inventario</b>.</li>'+
+   '<li>Arriba, toca la pestaña <b>Guía de inventario</b> y luego el botón azul con el signo <b>+</b>.</li>'+
+   '<li>En <b>Sucursal</b> y <b>Bodega a inventariar</b> elige la bodega que vas a contar. Deja la <b>Fecha de inventario</b> de hoy y en <b>Tipo de inventario</b> elige <b>Completo</b>.</li>'+
+   '<li>En <b>Bloquear movimientos de inventario</b> marca <b>No</b>, a menos que en esa bodega no se esté vendiendo ni recibiendo nada.</li>'+
+   '<li>Toca <b>Agregar</b>. Cuando aparezca «Registro realizado correctamente», toca el botón verde <b>Descargar Plantilla</b>.</li>'+
+   '<li>Sube ese archivo CSV aquí, sin abrirlo ni editarlo. Descárgalo justo antes de empezar a contar.</li></ol>';
 }
 function isPlan(i){return !!(i&&i.ix&&i.ix.actual>=0)}
 function asc(t){return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7e]/g,'')}
@@ -536,6 +536,7 @@ function scopeRows(){
   if(U.gline)A=A.filter(function(a){return a.m.l===U.gline});
   if(U.gsub)A=A.filter(function(a){return a.m.b===U.gsub});
   if(U.gmarca)A=A.filter(function(a){return a.m.k===U.gmarca});
+  if(U.guso)A=A.filter(function(a){return a.m.t===U.guso});
   if(U.gmed)A=A.filter(function(a){return a.m.m===U.gmed});
   if(U.gmode==='medida')A=A.filter(function(a){return a.m.m});
   if(q)A=A.filter(function(a){return (a.m.n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()+' '+a.m.s.toLowerCase()).indexOf(q)>=0});
@@ -543,7 +544,7 @@ function scopeRows(){
   else if(U.pview==='dif')A=A.filter(function(a){return a.diff!==0});
   return A;
 }
-function filtrosActivos(){return !!(U.gline||U.gsub||U.gmarca||U.gmed||U.gq.trim()||U.pview!=='all')}
+function filtrosActivos(){return !!(U.gline||U.gsub||U.gmarca||U.guso||U.gmed||U.gq.trim()||U.pview!=='all')}
 function varTable(){
   var i=inv(),live=i.status!=='done',nfLab=live?'Sin contar aún':'No encontrado',h='';
   var rows=scopeRows(),prodMode=U.gmode==='prod';
@@ -1111,7 +1112,7 @@ function varHTML(){
   var cntN=all.filter(function(a){return a.counted}).length,sysU=all.reduce(function(t,a){return t+(a.sys>0?a.sys:0)},0);
   var nfl=all.filter(function(a){return a.nf}),nfU=nfl.reduce(function(t,a){return t+a.sys},0),nfV=nfl.reduce(function(t,a){return t+a.sysVal},0),nfLab=live?'Sin contar aún':'No encontrado';
   var negN=all.filter(function(a){return a.m.ng>0}).length,negU2=all.reduce(function(t,a){return t+a.m.ng},0);
-  var lineas={},marcas={};all.forEach(function(a){lineas[a.m.l]=1;marcas[a.m.k]=1});
+  var lineas={},marcas={},usos={};all.forEach(function(a){lineas[a.m.l]=1;marcas[a.m.k]=1;if(a.m.t)usos[a.m.t]=1});
   function pb(v,t){return '<button data-a="gmode" data-v="'+v+'" aria-pressed="'+(U.gmode===v)+'">'+t+'</button>'}
   var h=(live?'':'<div class="card" style="margin-top:0"><div class="row"><span><b>Conteo terminado</b><br><span class="muted">'+(isPlan(i)?'El CSV es la plantilla para subir a sbis. El xlsx trae el análisis de variaciones.':'Un solo xlsx con dos hojas, el nuevo inventario y el análisis de variaciones.')+'</span></span><span class="seg">'+(isPlan(i)?'<button class="btn pri" data-a="dlc">Descargar plantilla para sbis (CSV)</button><button class="btn" data-a="dlx">Descargar análisis (xlsx)</button>':'<button class="btn pri" data-a="dlx">Descargar archivo del cierre (xlsx)</button>')+'</span></div></div>')+
   '<div class="kpis k3"><div class="kpi wide"><b>'+diasTxt(i)+'</b><span>'+(live?'lleva contando':'que tomó el conteo')+' · '+diasDet(i)+'</span></div>'+
@@ -1131,11 +1132,11 @@ function varHTML(){
    '<div class="tools" style="margin:0 0 10px"><label class="fl wide"><span>Buscar por SKU o nombre</span><input type="search" id="gq" placeholder="Escribe el SKU o parte del nombre" autocomplete="off" value="'+esc(U.gq)+'"></label>'+
    '<label class="fl"><span>Línea de producto</span><select id="gl">'+opts(lineas,U.gline,'Todas')+'</select></label>'+
    '<label class="fl"><span>Sublínea de producto</span><select id="gsb">'+opts(subs,U.gsub,'Todas')+'</select></label>'+
-   '<label class="fl"><span>Marca</span><select id="gm">'+opts(marcas,U.gmarca,'Todas')+'</select></label>'+
+   '<label class="fl"><span>Marca</span><select id="gm">'+opts(marcas,U.gmarca,'Todas')+'</select></label>'+(isPlan(i)?'<label class="fl"><span>Tipo de producto</span><select id="gus">'+opts(usos,U.guso,'Todos')+'</select></label>':'')+
    '<label class="fl"><span>Medida de neumático</span><select id="gmd">'+opts(meds,U.gmed,'Todas')+'</select></label></div>'+
    '<div class="fl"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Mostrar</span><div class="seg">'+[['all','Todos'],['dif','Con diferencia'],['nf',live?'Sin contar':'No encontrados']].map(function(o){return '<button data-a="pview" data-v="'+o[0]+'" aria-pressed="'+(U.pview===o[0])+'">'+o[1]+'</button>'}).join('')+'</div></div>'+
    '<div class="fl" style="margin:10px 0"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Agrupar por</span><div class="seg">'+pb('linea','Línea de producto')+pb('sub','Sublínea de producto')+pb('marca','Marca')+pb('medida','Medida de neumático')+pb('prod','Producto')+'</div></div>'+
-   '<p class="muted" style="margin:0 0 8px">La marca se toma del nombre del producto, porque el archivo del ERP no trae esa columna.</p>'+
+   '<p class="muted" style="margin:0 0 8px">'+(isPlan(i)?'La marca y el tipo de producto vienen de la plantilla de sbis.':'La marca se toma del nombre del producto, porque el archivo del ERP no trae esa columna.')+'</p>'+
    '<div id="vres">'+varTable()+'</div></div>';
   return h;
 }
@@ -1196,7 +1197,7 @@ function newInvModal(bodegaId){
 }
 
 /* ---------- navegación ---------- */
-function openInv(id){U.view='inv';U.invId=id;U.tab=D.invs[id].status==='done'?'var':'contar';U.q='';U.limit=30;U.gfilter='';U.gline='';U.gsub='';U.gmarca='';U.gmed='';U.gq='';U.pview='all';U.estado='todos';U.scope=isPlan(D.invs[id])?'stock':'all';METAID=null;render();window.scrollTo(0,0)}
+function openInv(id){U.view='inv';U.invId=id;U.tab=D.invs[id].status==='done'?'var':'contar';U.q='';U.limit=30;U.gfilter='';U.gline='';U.gsub='';U.gmarca='';U.guso='';U.gmed='';U.gq='';U.pview='all';U.estado='todos';U.scope=isPlan(D.invs[id])?'stock':'all';METAID=null;render();window.scrollTo(0,0)}
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',function(e){
@@ -1267,7 +1268,7 @@ document.addEventListener('click',function(e){
   else if(a==='gpick'){var k2=t.getAttribute('data-k');
     if(U.gmode==='linea')U.gline=k2;else if(U.gmode==='sub'){var pp=k2.split(' › ');U.gline=pp[0];U.gsub=pp.slice(1).join(' › ')}else if(U.gmode==='marca')U.gmarca=k2;else if(U.gmode==='medida')U.gmed=k2;
     U.gmode='prod';U.plimit=40;renderTabs();window.scrollTo(0,0)}
-  else if(a==='gclear'){U.gline='';U.gsub='';U.gmarca='';U.gmed='';U.gq='';U.pview='all';U.plimit=40;renderTabs()}
+  else if(a==='gclear'){U.gline='';U.gsub='';U.gmarca='';U.guso='';U.gmed='';U.gq='';U.pview='all';U.plimit=40;renderTabs()}
   else if(a==='pview'){U.pview=t.getAttribute('data-v');U.plimit=40;renderTabs()}
   else if(a==='pmore'){U.plimit+=60;renderTabs()}
 });
@@ -1290,6 +1291,7 @@ document.addEventListener('change',function(e){
   else if(t.id==='gsb'){U.gsub=t.value;U.plimit=40;renderTabs()}
   else if(t.id==='gmd'){U.gmed=t.value;U.plimit=40;renderTabs()}
   else if(t.id==='gm'){U.gmarca=t.value;U.plimit=40;renderTabs()}
+  else if(t.id==='gus'){U.guso=t.value;U.plimit=40;renderTabs()}
   else if(t.getAttribute&&t.getAttribute('data-f')==='loc'){var c=t.closest('.pc');inv().locs[+c.getAttribute('data-i')]=readLoc(c);save()}
 });
 document.addEventListener('keydown',function(e){
