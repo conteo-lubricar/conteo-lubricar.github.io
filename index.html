@@ -928,7 +928,7 @@ function homeHTML(){
 }
 function storeHTML(){
   var s=store();
-  var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>'+esc(s.name)+'</h1><p class="sub">'+esc(s.sub)+'</p></header>'+tip(2,'Toca «+ Nuevo inventario» en la bodega que vas a contar; si falta una bodega, créala más abajo.')+'<div class="card" style="margin-top:0"><div class="inv"><div><b>Variaciones de toda la sucursal</b><div class="muted">Suma todas las bodegas de '+esc(s.name)+'.</div></div><button class="btn sm pri" data-a="dashstore" data-id="'+s.id+'">Ver variaciones</button></div></div>';
+  var h='<header class="head"><div class="crumb"><button class="btn back" data-a="home">← Volver a las tiendas</button></div><h1>'+esc(s.name)+'</h1><p class="sub">'+esc(s.sub)+'</p></header>'+tip(2,'Toca «+ Nuevo inventario» en la bodega que vas a contar; si falta una bodega, créala más abajo.');
   h+='<h2 style="font:700 14px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 0">Bodegas de esta tienda ('+s.bodegas.length+')</h2>';
   s.bodegas.forEach(function(b){
     var L=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.storeId===s.id&&i.bodegaId===b.id}).sort(function(a,c){return c.created-a.created});
@@ -1219,7 +1219,6 @@ document.addEventListener('click',function(e){
   if(a==='store'){U.view='store';U.storeId=t.getAttribute('data-id');render();window.scrollTo(0,0)}
   else if(a==='home'){U.view='home';render()}
   else if(a==='dash'){U.view='dash';render();window.scrollTo(0,0)}
-  else if(a==='dashstore'){var sid=t.getAttribute('data-id'),ds=D.stores[sid];DASH.sel={};if(ds)ds.bodegas.forEach(function(b){DASH.sel[bkey(sid,b.id)]=1});dashSave();DASH.by='bodega';U.view='dash';render();window.scrollTo(0,0)}
   else if(a==='dtog'){var dk=t.getAttribute('data-k'),sl=dashSel();if(sl[dk])delete sl[dk];else sl[dk]=1;dashSave();var y1=window.scrollY;render();window.scrollTo(0,y1)}
   else if(a==='dsuc'){var ss=t.getAttribute('data-s'),sl2=dashSel(),st2=D.stores[ss];if(st2){var on=st2.bodegas.every(function(b){return sl2[bkey(ss,b.id)]});st2.bodegas.forEach(function(b){if(on)delete sl2[bkey(ss,b.id)];else sl2[bkey(ss,b.id)]=1})}dashSave();var y2=window.scrollY;render();window.scrollTo(0,y2)}
   else if(a==='dall'){DASH.sel={};allBodegas().forEach(function(b){DASH.sel[b.key]=1});dashSave();var y3=window.scrollY;render();window.scrollTo(0,y3)}
