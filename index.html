@@ -386,16 +386,33 @@ function stats(){
   return t;
 }
 
+function csvToAoa(buf){
+  var u=new Uint8Array(buf),t;
+  try{t=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch(e){t=new TextDecoder('windows-1252').decode(u)}
+  if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);
+  var first=t.split(/\r?\n/)[0]||'',d=(first.split(';').length>first.split(',').length)?';':(first.indexOf('\t')>=0?'\t':',');
+  var out=[],row=[],f='',q=false;
+  for(var i=0;i<t.length;i++){var c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;
+    else if(c===d){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(function(x){return x!==''}))out.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);if(row.some(function(x){return x!==''}))out.push(row)}
+  return out.map(function(r){return r.map(function(x){return x===''?null:x})});
+}
 /* ---------- lectura del xlsx ---------- */
 function parseXlsx(buf,fname){
   if(!window.XLSX)throw new Error('No se pudo cargar el lector de Excel. Revisa la conexión y recarga la página.');
-  var wb=XLSX.read(buf,{type:'array'}),sn=wb.SheetNames[0],ws=wb.Sheets[sn];
-  var aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:false});
+  var sn,aoa;
+  if(/\.(csv|txt)$/i.test(fname||'')){sn='reporte-stock';aoa=csvToAoa(buf)}
+  else{var wb=XLSX.read(buf,{type:'array'});sn=wb.SheetNames[0];aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null,blankrows:false})}
   if(!aoa.length)throw new Error('El archivo está vacío.');
   var h=aoa[0].map(function(v){return v==null?'':String(v)}),ix={bodega:-1,sublinea:-1,linea:-1,articulo:-1,sku:-1,cant:-1,fecha:-1,precio:-1};
   h.forEach(function(v,k){var key=NORM[norm(v)];if(key&&ix[key]<0)ix[key]=k});
   var miss=['articulo','sku','cant'].filter(function(k){return ix[k]<0}).map(function(k){return COLS[k]});
   if(miss.length)throw new Error('Faltan columnas en el archivo: '+miss.join(', ')+'. Debe ser el reporte de stock del ERP.');
+  if(/\.(csv|txt)$/i.test(fname||'')){[ix.cant,ix.precio].forEach(function(c){if(c<0)return;for(var q=1;q<aoa.length;q++){var v=aoa[q][c];if(typeof v==='string'&&v.trim()!==''){var t=v.trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'),n=Number(t);aoa[q][c]=isFinite(n)?n:v}}})}
   var rows=aoa.slice(1).filter(function(r){return r[ix.sku]!=null||r[ix.articulo]!=null});
   rows.forEach(function(r){while(r.length<h.length)r.push(null)});
   if(!rows.length)throw new Error('El archivo no tiene productos.');
@@ -999,7 +1016,7 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el archivo xlsx de stock que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock del ERP (xlsx descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".xlsx,.xls,.csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></p>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube el archivo de stock (csv o xlsx) que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Stock del ERP (xlsx descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Contra este stock se hará el análisis de variaciones.</b> Descárgalo justo antes de empezar a contar.</p><input type="file" id="nf" accept=".xlsx,.xls,.csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></p>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
    function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)}});
   async function go(o,demo){
