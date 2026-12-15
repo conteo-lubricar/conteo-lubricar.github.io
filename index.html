@@ -170,8 +170,14 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .pc .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
 .pc .ctl{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .lblrow{font:600 12.5px var(--f-body);color:var(--ink);margin:12px 0 4px}
-.gd{margin:8px 0 0;padding-left:22px;color:var(--ink);font:400 13.5px/1.5 var(--f-body)}
-.gd li{margin:4px 0}
+.gerr{font:600 13.5px/1.4 var(--f-body);color:var(--bad);margin:0 0 10px}
+.gs{margin:8px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:left}
+.gs h5{margin:0 0 10px;font:700 14px var(--f-display);color:var(--ink)}
+.gs ol{list-style:none;margin:0;padding:0;counter-reset:g}
+.gs li{counter-increment:g;position:relative;padding:0 0 12px 34px;font:400 13.5px/1.45 var(--f-body);color:var(--ink)}
+.gs li:last-child{padding-bottom:0}
+.gs li::before{content:counter(g);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:700 12.5px/24px var(--f-body);text-align:center}
+.gs li:not(:last-child)::after{content:"";position:absolute;left:11.5px;top:27px;bottom:3px;width:1px;background:var(--line)}
 .dc{display:flex;align-items:center;gap:10px;margin:14px 0 2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font:600 14px var(--f-body)}
 .dc input{width:22px;height:22px;accent-color:var(--bad);flex:none;margin:0}
 .dc small{display:block;font:400 12px var(--f-body);color:var(--muted)}
@@ -423,13 +429,12 @@ function csvToAoa(buf){
 var NEED=[['sucursal','Sucursal'],['bodega','Bodega'],['tipoarticulo','Tipo artículo'],['linea','Linea'],['sublinea','Sublinea'],['marca','Marca'],['articulo','Artículo'],['sku','SKU'],['cantidadstock','Cantidad stock']];
 function guideErr(m){var e=new Error(m);e.guide=true;return e}
 function guideHTML(msg){
-  return (msg?'<b>'+esc(msg)+'</b>':'<b>Así consigues la plantilla correcta de sbis.cl</b>')+
-   '<ol class="gd"><li>En sbis.cl abre el menú (las tres rayas, arriba a la izquierda), toca <b>Logística</b> y luego <b>Inventario</b>.</li>'+
-   '<li>Arriba, toca la pestaña <b>Guía de inventario</b> y luego el botón azul con el signo <b>+</b>.</li>'+
-   '<li>En <b>Sucursal</b> y <b>Bodega a inventariar</b> elige la bodega que vas a contar. Deja la <b>Fecha de inventario</b> de hoy y en <b>Tipo de inventario</b> elige <b>Completo</b>.</li>'+
-   '<li>En <b>Bloquear movimientos de inventario</b> marca <b>No</b>, a menos que en esa bodega no se esté vendiendo ni recibiendo nada.</li>'+
-   '<li>Toca <b>Agregar</b>. Cuando aparezca «Registro realizado correctamente», toca el botón verde <b>Descargar Plantilla</b>.</li>'+
-   '<li>Sube ese archivo CSV aquí, sin abrirlo ni editarlo. Descárgalo justo antes de empezar a contar.</li></ol>';
+  return (msg?'<p class="gerr">'+esc(msg)+'</p>':'')+
+   '<div class="gs"><h5>Cómo conseguir la plantilla en sbis.cl</h5><ol>'+
+   '<li>Abre el menú (las tres rayas), toca <b>Logística</b>, <b>Inventario</b> y la pestaña <b>Guía de inventario</b>.</li>'+
+   '<li>Toca el botón azul <b>+</b>, elige la bodega y el tipo <b>Completo</b>, y deja <b>Bloquear movimientos</b> en <b>No</b>.</li>'+
+   '<li>Toca <b>Agregar</b> y luego el botón verde <b>Descargar Plantilla</b>.</li>'+
+   '<li>Sube ese archivo aquí, sin abrirlo ni editarlo.</li></ol></div>';
 }
 function isPlan(i){return !!(i&&i.ix&&i.ix.actual>=0)}
 function asc(t){return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7e]/g,'')}
@@ -437,14 +442,14 @@ function asc(t){return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,
 var PNEED=[['id','ID'],['uso','Uso'],['linea','Linea'],['sublinea','Sublinea'],['marca','Marca'],['sku','SKU'],['nombre','Nombre'],['cantidadsistema','Cantidad sistema'],['cantidadactual','Cantidad actual']];
 var PKEY={id:'id',uso:'uso',linea:'linea',sublinea:'sublinea',marca:'marca',sku:'sku',nombre:'articulo',cantidadsistema:'cant',cantidadactual:'actual',comentario:'comentario',mermavencimiento:'mv',mermarobo:'mr',mermaotro:'mo',usointerno:'ui'};
 function parseXlsx(buf,fname){
-  var bad='Este archivo no sirve. Hay que subir la plantilla CSV de la guía de inventario de sbis.';
+  var bad='Ese archivo no es la plantilla CSV de la guía de inventario.';
   if(!/\.csv$/i.test(fname||''))throw guideErr(bad);
   var aoa=csvToAoa(buf);
-  if(!aoa.length)throw guideErr('El archivo está vacío. Hay que subir la plantilla CSV de la guía de inventario de sbis.');
+  if(!aoa.length)throw guideErr('El archivo está vacío.');
   var hn=aoa[0].map(function(v){return norm(v)});
-  if(hn.indexOf('cantidadstock')>=0&&hn.indexOf('tipoarticulo')>=0)throw guideErr('Ese es el reporte «Stock de Bodega». Ahora hay que subir la plantilla de la guía de inventario.');
+  if(hn.indexOf('cantidadstock')>=0&&hn.indexOf('tipoarticulo')>=0)throw guideErr('Ese es el reporte «Stock de Bodega». Hace falta la plantilla de la guía de inventario.');
   var lack=PNEED.filter(function(c){return hn.indexOf(c[0])<0}).map(function(c){return c[1]});
-  if(lack.length)throw guideErr('Este archivo no es la plantilla de la guía de inventario. Le faltan estas columnas: '+lack.join(', ')+'.');
+  if(lack.length)throw guideErr('Ese archivo no es la plantilla de la guía de inventario.');
   var h=aoa[0].map(function(v){return v==null?'':String(v)}),ix={bodega:-1,fecha:-1,precio:-1,id:-1,uso:-1,linea:-1,sublinea:-1,marca:-1,sku:-1,articulo:-1,cant:-1,actual:-1,comentario:-1,mv:-1,mr:-1,mo:-1,ui:-1};
   h.forEach(function(v,k){var key=PKEY[norm(v)];if(key&&ix[key]<0)ix[key]=k});
   var c=ix.cant;for(var q=1;q<aoa.length;q++){var v=aoa[q][c];if(typeof v==='string'&&v.trim()!==''){var t=v.trim().replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'),n=Number(t);aoa[q][c]=isFinite(n)?n:v}}
@@ -1174,9 +1179,9 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV descargado de sbis.cl)</label><p class="muted" style="margin:2px 0 6px"><b>Descarga la plantilla justo antes de empezar a contar</b>, porque el stock que trae es el de ese momento y, si pasa tiempo, las ventas y recepciones lo cambian y el análisis mostraría diferencias que no existen.</p><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV de sbis.cl)</label><p class="muted" style="margin:2px 0 8px;font-size:13px;line-height:1.45"><b style="color:var(--ink)">Descárgala justo antes de empezar a contar</b>, porque trae el stock de ese momento y, si pasa tiempo, las ventas y recepciones lo cambian y el análisis mostraría diferencias que no existen.</p><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
-   function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)};var g=$('#ng',o);if(g)g.onclick=function(){$('#ne',o).innerHTML=guideHTML('')}});
+   function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)};var g=$('#ng',o);if(g)g.onclick=function(){var n=$('#ne',o);n.innerHTML=n.innerHTML?'':guideHTML('')}});
   async function go(o,demo){
     var err=$('#ne',o);err.textContent='';
     try{
