@@ -170,6 +170,10 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .pc .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
 .pc .ctl{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .lblrow{font:600 12.5px var(--f-body);color:var(--ink);margin:12px 0 4px}
+.warn{display:grid;gap:4px;margin:4px 0 10px;padding:10px 12px 10px 38px;position:relative;border:1px solid var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--ink);font:400 12.5px/1.4 var(--f-body)}
+.warn::before{content:"!";position:absolute;left:10px;top:10px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font:800 13px/20px var(--f-body);text-align:center}
+.warn b{font-weight:700;font-size:13.5px}
+.warn span{color:var(--muted)}
 .gerr{font:600 13.5px/1.4 var(--f-body);color:var(--bad);margin:0 0 10px}
 .gs{margin:8px 0 0;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:left}
 .gs h5{margin:0 0 10px;font:700 14px var(--f-display);color:var(--ink)}
@@ -434,7 +438,7 @@ function guideHTML(msg){
    '<li>Abre el menú (las tres rayas), toca <b>Logística</b>, <b>Inventario</b> y la pestaña <b>Guía de inventario</b>.</li>'+
    '<li>Toca el botón azul <b>+</b>, elige la bodega y el tipo <b>Completo</b>, y deja <b>Bloquear movimientos</b> en <b>No</b>.</li>'+
    '<li>Toca <b>Agregar</b> y luego el botón verde <b>Descargar Plantilla</b>.</li>'+
-   '<li>Sube ese archivo aquí, sin abrirlo ni editarlo.</li></ol></div>';
+   '</ol></div>';
 }
 function isPlan(i){return !!(i&&i.ix&&i.ix.actual>=0)}
 function asc(t){return String(t==null?'':t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7e]/g,'')}
@@ -1179,7 +1183,7 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV de sbis.cl)</label><p class="muted" style="margin:2px 0 8px;font-size:13px;line-height:1.45"><b style="color:var(--ink)">Descárgala justo antes de empezar a contar</b>, porque trae el stock de ese momento y, si pasa tiempo, las ventas y recepciones lo cambian y el análisis mostraría diferencias que no existen.</p><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV de sbis.cl)</label><div class="warn"><b>Sube el archivo CSV tal como lo descargaste, sin abrirlo ni editarlo. Descárgalo justo antes de empezar a contar.</b><span>El stock que trae es el de ese momento y, si pasa tiempo, las ventas y recepciones lo cambian y el análisis mostraría diferencias que no existen.</span></div><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
    function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)};var g=$('#ng',o);if(g)g.onclick=function(){var n=$('#ne',o);n.innerHTML=n.innerHTML?'':guideHTML('')}});
   async function go(o,demo){
