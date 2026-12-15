@@ -1267,9 +1267,7 @@ function varHTML(){
   kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes')+
   kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes')+
   kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta')+
-  '<div class="kpi wide"><b>'+fmt(dcN)+'</b><span>producto'+(dcN===1?'':'s')+' marcado'+(dcN===1?'':'s')+' como descontinuado'+(dcN===1?'':'s')+'. Elige «Descontinuados» en Mostrar para ver la lista.</span></div>'+
-  (negN?'<div class="kpi wide"><b>'+fmt(negN)+'</b><span>producto'+(negN===1?'':'s')+' aparecía'+(negN===1?'':'n')+' con saldo negativo en el inventario anterior de sbis (-'+fmt(negU2)+' unidades). Aquí se muestran en 0.</span></div>':'')+
-  '<div class="kpi wide"><b>'+money(sysV)+'<i>→</i>'+money(finV)+'</b><span>valor del stock antes y después del conteo · <strong class="'+(finV<sysV?'neg':finV>sysV?'pos':'')+'">'+pc(finV-sysV,sysV,true)+'</strong></span></div></div>';
+  '</div>';
   function so(v,t,cur){return '<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(t)+'</option>'}
   var subs={},meds={};all.forEach(function(a){if(!U.gline||a.m.l===U.gline){subs[a.m.b]=1}if(a.m.m&&(!U.gline||a.m.l===U.gline))meds[a.m.m]=1});
   function opts(o,cur,all0){return '<option value="">'+all0+'</option>'+Object.keys(o).sort().map(function(k){return so(k,k,cur)}).join('')}
