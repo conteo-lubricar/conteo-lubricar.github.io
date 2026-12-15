@@ -219,6 +219,34 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .ddo[aria-checked=mixed] .ck::after{content:"";position:absolute;left:4px;top:8px;width:9px;height:2px;border-radius:2px;background:var(--accent)}
 .ddh{font:700 11.5px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 8px 2px}
 .ddsep{height:1px;background:var(--line);margin:4px 2px}
+.vz h3{font:700 20px var(--f-display);text-transform:uppercase;margin:0 0 10px}
+.vzg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.vzh{font:800 48px/1 var(--f-display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.vzt{font-size:13px;color:var(--muted);margin:4px 0 10px}
+.mtr{height:10px;border-radius:6px;background:var(--soft);overflow:hidden}
+.mtr i{display:block;height:100%;border-radius:6px;background:var(--ok);min-width:0}
+.mtr i.acc{background:var(--accent)}
+.vzk{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 10px}
+.vzk i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.vzk .n{background:var(--bad)}.vzk .p{background:var(--ok)}
+.dv{display:grid;grid-template-columns:1fr 1fr;height:22px;align-items:center}
+.dv .l{display:flex;justify-content:flex-end;border-right:1px solid var(--line);height:100%;align-items:center}
+.dv .r{display:flex;justify-content:flex-start;height:100%;align-items:center}
+.dvb{display:block;height:16px;min-width:3px}
+.dvb.n{background:var(--bad);border-radius:4px 0 0 4px}
+.dvb.p{background:var(--ok);border-radius:0 4px 4px 0}
+.dvt{display:grid;grid-template-columns:1fr 1fr;font-size:12.5px;margin-top:6px;color:var(--ink)}
+.dvt span:first-child{text-align:right;padding-right:8px}.dvt span:last-child{padding-left:8px}
+.vzr{position:relative;padding:7px 0;outline:none}
+.vzr+.vzr{border-top:1px solid var(--line)}
+.vzr .nm{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:4px}
+.vzr .nm b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vzr .nm span{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+.vzr .dv .l,.vzr .dv .r{gap:6px}
+.vzr em{font:600 12px var(--f-body);font-style:normal;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vzr:hover::after,.vzr:focus::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% - 2px);z-index:8;max-width:280px;background:var(--bg);border:1px solid var(--accent);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.4;color:var(--ink);white-space:pre-line;box-shadow:0 10px 26px rgba(0,0,0,.5);pointer-events:none}
+.vzr:hover,.vzr:focus{background:var(--soft);border-radius:8px}
+.vzn{font-size:12px;color:var(--muted);margin:8px 0 0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .kpis.k3{grid-template-columns:repeat(3,1fr)}
@@ -916,6 +944,48 @@ function dashCfgHTML(){
     '<div class="ddg">'+ddBox('suc','Sucursales',sumS,bS)+ddBox('bod','Bodegas',sumB,bB,!tot)+ddBox('by','Agrupar por',sumY,bY)+'</div></div>';
 }
 function dashRender(){var y=window.scrollY,p=document.querySelector('.ddp'),ps=p?p.scrollTop:0;render();window.scrollTo(0,y);var q=document.querySelector('.ddp');if(q)q.scrollTop=ps}
+function pct1(x){return (x*100).toFixed(1).replace('.',',')+'%'}
+function dashItems(D2){
+  var L=[];
+  if(DASH.by==='sucursal')Object.keys(D2.suc).forEach(function(k){var x=D2.suc[k];if(x.n)L.push({name:x.name,diff:x.diff,sys:x.sys,fin:x.fin,n:x.n,nd:x.nd})});
+  else if(DASH.by==='bodega')D2.rows.forEach(function(r){if(r.a)L.push({name:r.b.bn,sub:r.b.sn,diff:r.a.diff,sys:r.a.sys,fin:r.a.fin,n:r.a.n,nd:r.a.nd})});
+  else Object.keys(D2.lines).forEach(function(k){var x=D2.lines[k];if(x.n)L.push({name:x.name,diff:x.diff,sys:x.sys,fin:x.fin,n:x.n,nd:x.nd})});
+  return L;
+}
+function dashHero(T){
+  var acc=T.n?(T.n-T.nd)/T.n:0,av=T.n?Math.min(1,T.done/T.n):0;
+  return '<div class="card vz"><div class="vzg"><div><div class="vzh">'+pct1(acc)+'</div><div class="vzt">de los productos coincide con sbis ('+fmt(T.n-T.nd)+' de '+fmt(T.n)+')</div><div class="mtr" role="img" aria-label="Coincidencia con sbis '+pct1(acc)+'"><i style="width:'+(acc*100)+'%"></i></div></div>'+
+    '<div><div class="vzh">'+pct1(av)+'</div><div class="vzt">del conteo avanzado ('+fmt(T.done)+' de '+fmt(T.n)+' productos contados)</div><div class="mtr" role="img" aria-label="Avance del conteo '+pct1(av)+'"><i class="acc" style="width:'+(av*100)+'%"></i></div></div></div></div>';
+}
+function dashVis(T,D2){
+  var h='<div class="card vz"><h3>Faltantes y sobrantes</h3>';
+  if(!T.fal&&!T.sob)h+='<p class="muted" style="margin:0">Lo contado coincide con el sistema: no hay faltantes ni sobrantes.</p>';
+  else{
+    var mx=Math.max(T.fal,T.sob,1);
+    h+='<div class="vzk"><span><i class="n"></i>Faltante: se contó menos que en sbis</span><span><i class="p"></i>Sobrante: se contó más que en sbis</span></div>'+
+      '<div class="dv" role="img" aria-label="'+fmt(T.fal)+' unidades faltantes y '+fmt(T.sob)+' sobrantes"><div class="l"><span class="dvb n" style="width:'+(T.fal/mx*100)+'%"></span></div><div class="r"><span class="dvb p" style="width:'+(T.sob/mx*100)+'%"></span></div></div>'+
+      '<div class="dvt"><span>−'+fmt(T.fal)+' u. faltantes</span><span>+'+fmt(T.sob)+' u. sobrantes</span></div>';
+  }
+  h+='</div>';
+  var L=dashItems(D2),what=DASH.by==='sucursal'?'sucursal':DASH.by==='bodega'?'bodega':'línea de producto';
+  if(L.length>1||(L.length&&DASH.by!=='sucursal')){
+    var A=L.slice().sort(function(a,b){return Math.abs(b.diff)-Math.abs(a.diff)}).slice(0,8),m2=Math.max.apply(null,A.map(function(x){return Math.abs(x.diff)}).concat([1]));
+    h+='<div class="card vz"><h3>Diferencia por '+what+'</h3><div class="vzk"><span><i class="n"></i>Faltante</span><span><i class="p"></i>Sobrante</span></div>';
+    A.forEach(function(x){
+      var w=Math.abs(x.diff)/m2*68,lab=sgn(x.diff);
+      h+='<div class="vzr" tabindex="0" data-tip="'+esc(x.name)+(x.sub?' · '+esc(x.sub):'')+'\nDiferencia: '+lab+' u.\nSistema: '+fmt(x.sys)+' · Contado: '+fmt(x.fin)+'\nProductos con diferencia: '+fmt(x.nd)+' de '+fmt(x.n)+'">'+
+        '<div class="nm"><b>'+esc(x.name)+'</b></div><div class="dv"><div class="l">'+(x.diff<0?'<em>'+lab+'</em><span class="dvb n" style="width:'+w+'%"></span>':'')+'</div><div class="r">'+(x.diff>0?'<span class="dvb p" style="width:'+w+'%"></span><em>'+lab+'</em>':'')+'</div></div></div>'});
+    if(L.length>8)h+='<p class="vzn">Se muestran las 8 con mayor diferencia. El resto está en la tabla de abajo.</p>';
+    h+='</div>';
+    var E=L.filter(function(x){return x.n}).map(function(x){return {x:x,a:x.nd/x.n}}).sort(function(a,b){return b.a-a.a}).slice(0,8),m3=Math.max.apply(null,E.map(function(o){return o.a}).concat([0.0001]));
+    h+='<div class="card vz"><h3>Productos con diferencia por '+what+'</h3><p class="muted" style="margin:0 0 6px;font-size:12.5px">Porcentaje de productos cuyo conteo no es igual al stock de sbis. Primero los que más difieren.</p>';
+    E.forEach(function(o){
+      h+='<div class="vzr" tabindex="0" data-tip="'+esc(o.x.name)+'\n'+fmt(o.x.nd)+' de '+fmt(o.x.n)+' productos con diferencia">'+
+        '<div class="nm"><b>'+esc(o.x.name)+'</b><span>'+pct1(o.a)+'</span></div><div class="mtr"><i class="acc" style="width:'+(o.a/m3*100)+'%"></i></div></div>'});
+    h+='</div>';
+  }
+  return h;
+}
 function dcls(v){return v<0?'neg':v>0?'pos':''}
 function dashHTML(){
   var sel=dashSel(),h='<header class="head"><h1>Variaciones</h1></header>'+mainTabs('dash');
@@ -924,13 +994,14 @@ function dashHTML(){
   if(!T.bod)return h+'<div class="card"><p class="muted" style="margin:0">No elegiste ninguna bodega. Elige al menos una arriba para ver las variaciones.</p></div>';
   if(!T.con)return h+'<div class="card"><p class="muted" style="margin:0">Las bodegas que elegiste todavía no tienen inventarios cargados.</p></div>';
   var miss=T.bod-T.con,live=D2.rows.filter(function(r){return r.i&&r.i.status!=='done'}).length;
-  h+='<div class="kpis"><div class="kpi"><b>'+fmt(T.con)+' de '+fmt(T.bod)+'</b><span>bodegas con inventario</span></div><div class="kpi"><b>'+fmt(T.n)+'</b><span>productos en total</span></div>'+
+  h+=dashHero(T)+'<div class="kpis"><div class="kpi"><b>'+fmt(T.con)+' de '+fmt(T.bod)+'</b><span>bodegas con inventario</span></div><div class="kpi"><b>'+fmt(T.n)+'</b><span>productos en total</span></div>'+
     '<div class="kpi"><b>'+fmt(T.sys)+'</b><span>unidades en el sistema (sbis)</span></div><div class="kpi"><b>'+fmt(T.fin)+'</b><span>unidades contadas</span></div>'+
     '<div class="kpi '+(T.diff<0?'bad':T.diff>0?'ok':'')+'"><b>'+sgn(T.diff)+'</b><span>diferencia neta (contado menos sistema)</span></div>'+
     '<div class="kpi"><b class="neg">'+fmt(T.fal)+'</b><span>unidades faltantes</span></div><div class="kpi"><b class="pos">'+fmt(T.sob)+'</b><span>unidades sobrantes</span></div>'+
     '<div class="kpi"><b>'+fmt(T.nd)+'</b><span>productos con diferencia</span></div></div>';
   if(T.neg)h+='<p class="muted" style="margin:0 0 8px">'+fmt(T.neg)+' producto'+(T.neg===1?'':'s')+' aparecía'+(T.neg===1?'':'n')+' con saldo negativo en el inventario anterior de sbis (suman -'+fmt(T.negU)+' unidades). Aquí se muestran en 0.</p>';
   if(miss||live)h+='<p class="muted" style="margin:0 0 8px">'+(miss?miss+' bodega'+(miss===1?'':'s')+' elegida'+(miss===1?'':'s')+' no tiene'+(miss===1?'':'n')+' inventario y no suma'+(miss===1?'':'n')+'. ':'')+(live?live+' inventario'+(live===1?'':'s')+' sigue'+(live===1?'':'n')+' en curso, así que los productos sin contar no se ven como diferencia todavía.':'')+'</p>';
+  h+=dashVis(T,D2)+'<h3 style="font:700 20px var(--f-display);text-transform:uppercase;margin:16px 0 8px">Detalle en tabla</h3>';
   var head='<th>'+(DASH.by==='sucursal'?'Sucursal':DASH.by==='bodega'?'Bodega':'Línea de producto')+'</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th>%</th><th>Prod. c/dif.</th>';
   function tr(name,sys,fin,diff,nd,extra,attrs){return '<tr'+(attrs||'')+'><td>'+name+(extra||'')+'</td><td>'+fmt(sys)+'</td><td>'+fmt(fin)+'</td><td class="'+dcls(diff)+'">'+sgn(diff)+'</td><td class="'+dcls(diff)+'">'+(sys?(diff/sys*100).toFixed(1).replace('.',',')+'%':'—')+'</td><td>'+fmt(nd)+'</td></tr>'}
   h+='<div class="tw"><table><thead><tr>'+head+'</tr></thead><tbody>'+tr('Total de lo que ves',T.sys,T.fin,T.diff,T.nd,'',' class="tot"');
