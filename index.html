@@ -1026,10 +1026,10 @@ function mainTabs(a){var go=MT_LAST&&MT_LAST!==a;MT_LAST=a;return '<nav class="m
 function homeHTML(){
   var open=Object.keys(D.invs).map(function(k){return D.invs[k]}).filter(function(i){return i.status==='open'}).sort(function(a,b){return b.created-a.created});
   var h='<header class="head"><h1>Conteo de inventario</h1></header>'+mainTabs('home');
-  var nr=ADMIN?reqCount():0;
-  if(open.length||nr){
+  var nr=ADMIN?reqCount():0,ver=!CLOUD||ADMIN,runs=ver?open:[];
+  if(runs.length||nr){
     h+='<div class="run">';
-    open.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
+    runs.slice(0,4).forEach(function(i){var s=D.stores[i.storeId]||{name:''};
       h+='<button data-a="openinv" data-id="'+i.id+'" title="Continuar el conteo"><i></i>En curso · '+esc(s.name)+' · '+esc(bodegaName(i))+' ›</button>'});
     if(nr)h+='<button class="ok" data-a="admin" title="Revisar las solicitudes en Administración"><i></i>Pendiente · '+nr+(nr===1?' usuario por aprobar':' usuarios por aprobar')+' ›</button>';
     h+='</div>';
