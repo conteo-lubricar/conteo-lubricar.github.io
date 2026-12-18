@@ -487,6 +487,12 @@ function stats(){
   return t;
 }
 
+document.addEventListener('change',function(e){var el=e.target;if(!el||el.id!=='pfile'||!el.files||!el.files[0])return;
+  var fr=new FileReader();fr.onload=function(){try{var a=csvToAoa(fr.result),h=a[0].map(function(v){return String(v).trim().toLowerCase()}),si=h.indexOf('sku'),pi=h.indexOf('preciobasearticulo');
+    if(si<0||pi<0){toast('El archivo debe tener las columnas SKU y PrecioBaseArticulo.');return}
+    var i=inv(),pr={},n=0;for(var k=1;k<a.length;k++){var v=Number(String(a[k][pi]).replace(',','.'));if(v>0){pr[String(a[k][si])]=Math.round(v);n++}}
+    i.prices=pr;save();METAID=null;render();toast(n+' precios cargados.')}catch(x){toast('No se pudo leer el archivo.')}};
+  fr.readAsArrayBuffer(el.files[0])});
 function csvToAoa(buf){
   var u=new Uint8Array(buf),t;
   try{t=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch(e){t=new TextDecoder('windows-1252').decode(u)}
@@ -1272,7 +1278,7 @@ function varHTML(){
   var subs={},meds={};all.forEach(function(a){if(!U.gline||a.m.l===U.gline){subs[a.m.b]=1}if(a.m.m&&(!U.gline||a.m.l===U.gline))meds[a.m.m]=1});
   function opts(o,cur,all0){return '<option value="">'+all0+'</option>'+Object.keys(o).sort().map(function(k){return so(k,k,cur)}).join('')}
   h+='<div class="card"><div class="row"><b>Variaciones</b>'+(filtrosActivos()?'<button class="btn" data-a="gclear">Quitar filtros</button>':'')+'</div>'+
-   '<p class="muted" style="margin:2px 0 10px">Combina los filtros y elige cómo agrupar. Para ver producto por producto, agrupa por producto.</p>'+
+   '<p class="muted" style="margin:2px 0 10px">Combina los filtros y elige cómo agrupar. Para ver producto por producto, agrupa por producto.</p>'+(isPlan(i)?'<div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap;margin:0 0 10px"><input type="file" id="pfile" accept=".csv" style="display:none"><label for="pfile" class="btn" style="cursor:pointer;flex:none">Cargar precios</label><span class="muted" id="pmsg">'+(i.prices&&Object.keys(i.prices).length?fmt(Object.keys(i.prices).length)+' precios cargados.':'Archivo con SKU y PrecioBaseArticulo.')+'</span></div>':'')+
    '<div class="tools" style="margin:0 0 10px"><label class="fl wide"><span>Buscar por SKU o nombre</span><input type="search" id="gq" placeholder="Escribe el SKU o parte del nombre" autocomplete="off" value="'+esc(U.gq)+'"></label>'+
    '<label class="fl"><span>Línea de producto</span><select id="gl">'+opts(lineas,U.gline,'Todas')+'</select></label>'+
    '<label class="fl"><span>Sublínea de producto</span><select id="gsb">'+opts(subs,U.gsub,'Todas')+'</select></label>'+
@@ -1461,7 +1467,7 @@ function chunkList(rows){var a=[];for(var k=0;k<rows.length;k+=CH)a.push(JSON.st
 function lastCh(rows){return rows.length?JSON.stringify(rows.slice(Math.floor((rows.length-1)/CH)*CH)):''}
 function headOf(i){return {storeId:i.storeId||'',bodegaId:i.bodegaId||'',name:i.name||'',created:i.created||0,status:i.status||'open',finishedAt:i.finishedAt||null,file:i.file||'',sheet:i.sheet||'',
   headersJson:JSON.stringify(i.headers||[]),ixJson:JSON.stringify(i.ix||{}),uncounted:i.uncounted||'keep',resp:i.resp||'',cargo:i.cargo||'',createdBy:i.createdBy||'',nrows:i.rows.length,rv:i.rows.length+':'+lastCh(i.rows).length}}
-function snapOf(i,ch){return {head:headOf(i),counts:jmap(i.counts),locs:jmap(i.locs),extra:jmap(i.extra),ch:ch||chunkList(i.rows)}}
+function snapOf(i,ch){return {head:headOf(i),counts:jmap(i.counts),locs:jmap(i.locs),extra:jmap(i.extra),prices:jmap(i.prices),ch:ch||chunkList(i.rows)}}
 function chunkId(id,n){return 'r_'+id+'_'+n}
 function cloudErr(e){var c=e&&e.code||'';if(/permission-denied/.test(c))return 'No tienes permiso para guardar ese cambio.';return 'No se pudo guardar en línea ('+(c||(e&&e.message)||'error')+'). Revisa la conexión.'}
 function flush(){
@@ -1472,7 +1478,7 @@ function flush(){
     var i=D.invs[id],p=SYN[id];
     if(!p){var s=snapOf(i);SYN[id]=s;
       s.ch.forEach(function(c,n){ops.push({op:'set',c:'app',id:chunkId(id,n),data:{json:c,inv:id}})});
-      ops.push({op:'set',c:'invs',id:id,data:Object.assign({},s.head,{counts:i.counts||{},locs:i.locs||{},extra:i.extra||{}})});
+      ops.push({op:'set',c:'invs',id:id,data:Object.assign({},s.head,{counts:i.counts||{},locs:i.locs||{},extra:i.extra||{},prices:i.prices||{}})});
       return}
     var h=headOf(i),pairs=[];
     if(h.rv!==p.head.rv){var ch=chunkList(i.rows);
@@ -1480,7 +1486,7 @@ function flush(){
       for(var n=ch.length;n<p.ch.length;n++)ops.push({op:'del',c:'app',id:chunkId(id,n)});
       p.ch=ch}
     HF.forEach(function(f){if(h[f]!==p.head[f]){pairs.push([[f],h[f]]);p.head[f]=h[f]}});
-    ['counts','locs','extra'].forEach(function(f){var cur=jmap(i[f]),old=p[f];
+    ['counts','locs','extra','prices'].forEach(function(f){var cur=jmap(i[f]),old=p[f]||(p[f]={});
       Object.keys(cur).forEach(function(k){if(cur[k]!==old[k]){pairs.push([[f,k],i[f][k]]);old[k]=cur[k]}});
       Object.keys(old).forEach(function(k){if(!(k in cur)){pairs.push([[f,k],undefined]);delete old[k]}});
     });
@@ -1492,7 +1498,7 @@ function flush(){
   for(var a=0;a<ops.length;a+=400)window.LubDB.batch(ops.slice(a,a+400)).catch(function(e){toast(cloudErr(e))});
 }
 function invFrom(id,d,rows){return {id:id,storeId:d.storeId,bodegaId:d.bodegaId,name:d.name||'',created:d.created||0,status:d.status||'open',finishedAt:d.finishedAt||null,file:d.file||'',sheet:d.sheet||'',
-  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||''}}
+  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},prices:d.prices||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||''}}
 function loadRows(id,nrows,tries){
   var P=[];for(var n=0;n<Math.ceil(nrows/CH);n++)P.push(window.LubDB.get('app',chunkId(id,n)));
   return Promise.all(P).then(function(L){
