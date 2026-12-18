@@ -487,6 +487,10 @@ function stats(){
   return t;
 }
 
+function parsePrices(buf){var a=csvToAoa(buf),h=a[0].map(function(v){return String(v).trim().toLowerCase()}),si=h.indexOf('sku'),pi=h.indexOf('preciobasearticulo');
+  if(si<0||pi<0)throw new Error('El archivo de precios debe tener las columnas SKU y PrecioBaseArticulo.');
+  var pr={};for(var k=1;k<a.length;k++){var v=Number(String(a[k][pi]).replace(',','.'));if(v>0)pr[String(a[k][si])]=Math.round(v)}
+  return pr}
 document.addEventListener('change',function(e){var el=e.target;if(!el||el.id!=='pfile'||!el.files||!el.files[0])return;
   var fr=new FileReader();fr.onload=function(){try{var a=csvToAoa(fr.result),h=a[0].map(function(v){return String(v).trim().toLowerCase()}),si=h.indexOf('sku'),pi=h.indexOf('preciobasearticulo');
     if(si<0||pi<0){toast('El archivo debe tener las columnas SKU y PrecioBaseArticulo.');return}
@@ -1324,13 +1328,13 @@ function newInvModal(bodegaId){
   var s=store();
   var bod=s.bodegas.filter(function(b){return b.id===bodegaId})[0]||s.bodegas[0];
   var def='Inventario '+s.name+' '+new Date().toLocaleDateString('es-CL').replace(/\//g,'-');
-  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV de sbis.cl)</label><div class="aviso"><i>!</i><div><b>Sube el archivo CSV tal como lo descargaste, sin abrirlo ni editarlo. Descárgalo justo antes de empezar a contar.</b><span>El stock que trae es el de ese momento y, si pasa tiempo, las ventas y recepciones lo cambian y el análisis mostraría diferencias que no existen.</span></div></div><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
+  modal('<h2>Nuevo inventario</h2><p class="muted" style="margin:0">'+esc(s.name)+'</p>'+tip(3,'Sube la plantilla CSV de la guía de inventario que descargaste de sbis.cl y toca «Cargar y empezar».')+'<p style="margin:12px 0 0"><span class="chip acc">BODEGA</span> <b style="font:700 20px var(--f-display);text-transform:uppercase">'+esc(bod.name)+'</b></p><input type="hidden" id="nbd" value="'+bod.id+'"><label class="f" for="nn">Nombre del inventario</label><input type="text" id="nn" value="'+esc(def)+'" maxlength="60"><label class="f" for="nf" style="margin-bottom:0">Plantilla de la guía de inventario (CSV de sbis.cl)</label><div class="aviso"><i>!</i><div><b>Sube el archivo CSV tal como lo descargaste, sin abrirlo ni editarlo. Descárgalo justo antes de empezar a contar.</b><span>El stock que trae es el de ese momento y, si pasa tiempo, las ventas y recepciones lo cambian y el análisis mostraría diferencias que no existen.</span></div></div><input type="file" id="nf" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="nf" class="btn" style="cursor:pointer;flex:none">Elegir archivo</label><span id="nfn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><label class="f" for="np" style="margin-bottom:0">Archivo de precios (CSV con SKU y PrecioBaseArticulo)</label><p class="muted" style="margin:2px 0 6px">La plantilla de la guía no trae precios. Sube también el reporte de stock de la bodega que sí los trae, para ver los valores en pesos en Variaciones.</p><input type="file" id="np" accept=".csv" style="display:none"><div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:nowrap"><label for="np" class="btn" style="cursor:pointer;flex:none">Elegir archivo de precios</label><span id="npn" class="muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ningún archivo elegido</span></div><p style="margin:6px 0 0"><button type="button" class="linkbtn" id="ng">¿Cómo descargo el archivo?</button></p><div id="ne" class="neg" style="min-height:20px;margin:8px 0 0"></div>',
    [{label:'Cancelar'},{label:'Cargar y empezar',cls:'pri',keep:true,fn:function(o){go(o)}}],
    function(o){var d=$('#demo',o);if(d)d.onclick=function(){go(o,true)};var g=$('#ng',o);if(g)g.onclick=function(){var n=$('#ne',o);n.innerHTML=n.innerHTML?'':guideHTML('')}});
   async function go(o,demo){
     var err=$('#ne',o);err.textContent='';
     try{
-      var p;
+      var p,prices=null;
       if(demo){
         var r=await fetch('data/stock.json');var a=await r.json();
         var H=['Bodega','Sublinea','Linea','Articulo','SKU','CantidadStock','FechaUltimoMovimiento','PrecioBaseArticulo'];
@@ -1339,8 +1343,11 @@ function newInvModal(bodegaId){
       }else{
         var f=$('#nf',o).files[0];if(!f){err.textContent='Elige la plantilla CSV de la guía de inventario que descargaste de sbis.cl.';return}
         p=parseXlsx(await f.arrayBuffer(),f.name);
+        if(!(p.ix.precio>=0)){var pf=$('#np',o).files[0];if(!pf){err.textContent='Falta el archivo de precios. La plantilla no trae precios: sube también el reporte de stock de la bodega (CSV con SKU y PrecioBaseArticulo).';return}
+          prices=parsePrices(await pf.arrayBuffer());if(!Object.keys(prices).length){err.textContent='El archivo de precios no trae ningún precio mayor a 0.';return}}
       }
       var id=createInv(s.id,$('#nbd',o).value,($('#nn',o).value.trim()||def),p);
+      if(prices){D.invs[id].prices=prices;save()}
       o.remove();openInv(id);
     }catch(e){if(e&&e.guide)err.innerHTML=guideHTML(e.message);else err.textContent=(e&&e.message)||'No se pudo leer el archivo.'}
   }
@@ -1436,6 +1443,7 @@ document.addEventListener('input',function(e){
 });
 document.addEventListener('change',function(e){
   var t=e.target;
+  if(t.id==='np'){var pn=$('#npn');if(pn)pn.textContent=t.files[0]?t.files[0].name:'Ningún archivo elegido'}
   if(t.id==='nf'){var nn=$('#nfn');if(nn)nn.textContent=t.files[0]?t.files[0].name:'Ningún archivo elegido'}
   if(t.id==='fl'){U.linea=t.value;U.limit=30;renderList()}
   else if(t.id==='fe'){U.estado=t.value;U.limit=30;renderList()}
