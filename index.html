@@ -471,7 +471,7 @@ function buildMeta(i){
   for(var k=0;k<i.rows.length;k++){
     var r=i.rows[k],raw=Number(r[x.cant])||0,n=fixText(r[x.articulo]),l=x.linea>=0?fixText(r[x.linea]):'',b=x.sublinea>=0?fixText(r[x.sublinea]):'';
     out.push({i:k,n:n,s:String(r[x.sku]==null?'':r[x.sku]),l:l||'(sin línea de producto)',b:b||'(sin sublínea)',q:raw<0?0:raw,ng:raw<0?-raw:0,
-      p:x.precio>=0?(Number(r[x.precio])||0):0,x:!!(i.extra&&i.extra[k]),m:medida(n),k:(x.marca>=0&&r[x.marca]!=null&&String(r[x.marca]).trim()!==''?fixText(r[x.marca]):marca(n)),t:(x.uso>=0&&r[x.uso]!=null?fixText(r[x.uso]):''),f:x.fecha>=0?r[x.fecha]:null});
+      p:x.precio>=0?(Number(r[x.precio])||0):((i.prices&&i.prices[String(r[x.sku])])||0),x:!!(i.extra&&i.extra[k]),m:medida(n),k:(x.marca>=0&&r[x.marca]!=null&&String(r[x.marca]).trim()!==''?fixText(r[x.marca]):marca(n)),t:(x.uso>=0&&r[x.uso]!=null?fixText(r[x.uso]):''),f:x.fecha>=0?r[x.fecha]:null});
   }
   return out;
 }
