@@ -605,7 +605,7 @@ function fileBase(i){var d=new Date(i.finishedAt||Date.now());return 'reporte-st
 /* ---------- análisis ---------- */
 function analysis(){
   var M=meta();
-  return M.map(function(m){var f=finalQty(m);return {m:m,sys:m.q,fin:f,diff:f-m.q,val:(f-m.q)*m.p,sysVal:m.q*m.p,counted:!!inv().counts[m.i],dc:!!(inv().counts[m.i]&&inv().counts[m.i].d),nf:!inv().counts[m.i]&&m.q>0}});
+  return M.map(function(m){var f=finalQty(m);return {m:m,sys:m.q,fin:f,diff:f-m.q,val:m.q>0?(f-m.q)*m.p:0,sysVal:m.q*m.p,counted:!!inv().counts[m.i],dc:!!(inv().counts[m.i]&&inv().counts[m.i].d),nf:!inv().counts[m.i]&&m.q>0}});
 }
 function groupKey(a){
   if(U.gmode==='linea')return a.m.l;
