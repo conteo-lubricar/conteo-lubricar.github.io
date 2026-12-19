@@ -389,6 +389,23 @@ input[type=text],input[type=email],input[type=password],input[type=search],input
 .stp input{font-size:20px}
 body{overflow-x:clip}
 img,svg,video{max-width:100%}
+
+/* cámara: lectura de etiquetas */
+.camov{padding:0;align-items:stretch;justify-content:stretch;background:#000;z-index:25;touch-action:manipulation}
+.camwrap{display:flex;flex-direction:column;width:100%;height:100%;max-width:640px;margin:0 auto;background:var(--bg)}
+.camhd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.camhd b{font:700 20px/1 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
+.camvw{position:relative;flex:1 1 40%;min-height:180px;background:#000;overflow:hidden}
+.camvw video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camguide{position:absolute;left:6%;right:6%;top:18%;bottom:18%;border:2px dashed rgba(245,154,77,.85);border-radius:12px;pointer-events:none}
+.camst{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(14,26,40,.82);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:13px}
+.campn{flex:0 1 auto;max-height:55%;overflow:auto;padding:10px 12px 14px;display:grid;gap:8px;border-top:1px solid var(--line)}
+.camact{display:flex;gap:8px;flex-wrap:wrap}
+.camact .btn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.camc{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:inherit;font:inherit;cursor:pointer;margin:0 0 6px}
+.camc:hover,.camc:active{border-color:var(--accent)}
+.camc b{display:block;font-weight:600;margin-bottom:2px}
+.camc .meta{font-size:12.5px;color:var(--muted)}
 </style>
 
 <div class="top"><div class="in"><a class="logo" href="./" aria-label="Lubricar, inicio"><img src="logo-lubricar.png" alt="Lubricar" width="126" height="40"></a><span>Conteo de inventario</span><button class="mbtn" id="mbtn" type="button" hidden aria-label="Abrir menú" aria-expanded="false" aria-controls="umenu"><i></i><i></i><i></i></button></div></div>
@@ -1114,6 +1131,7 @@ function contarShell(){
   '<div class="card" style="margin-top:0"><div class="row"><span><b class="num" id="pdone" style="font:700 28px var(--f-display)">'+fmt(st.done)+'</b> <span class="muted">de '+fmt(st.rows)+' productos contados</span></span><span class="chip" id="ppct">'+pct+'%</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>'+
   '<div class="kpis" id="nfbox" style="margin:0 0 10px">'+nfBox()+'</div>'+
   '<div class="card" style="padding:12px 14px"><b style="font:700 14px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Filtros de búsqueda de productos</b><p class="muted" style="margin:2px 0 8px">Estos filtros cambian qué productos ves, no modifican ningún dato.</p><div class="tools" style="margin:0"><label class="fl wide"><span>Buscar por SKU o nombre</span><input type="search" id="q" placeholder="Escribe el SKU o parte del nombre" autocomplete="off" value="'+esc(U.q)+'"></label>'+
+  '<div class="fl wide"><button class="btn pri" data-a="cam" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Leer etiqueta con la cámara</button></div>'+
   '<label class="fl wide"><span>Filtrar por línea de producto</span><select id="fl">'+opt+'</select></label><label class="fl"><span>Filtrar por estado</span><select id="fe">'+so('pend','Pendientes',U.estado)+so('hecho','Contados',U.estado)+so('todos','Todos',U.estado)+'</select></label>'+
   '<label class="fl"><span>Filtrar por stock</span><select id="fs">'+so('all','Todos los productos',U.scope)+so('stock','Solo con stock en el sistema',U.scope)+'</select></label><label class="fl"><span>Ordenar por</span><select id="fo">'+so('linea','Línea de producto',U.orden)+so('nombre','Nombre',U.orden)+so('ubic','Ubicación en la bodega',U.orden)+'</select></label></div></div>'+
   ''+(MODO_PRUEBAS?'<div class="card" style="border-style:dashed;padding:12px 14px"><b>Simulación</b><p class="muted" style="margin:2px 0 8px">Rellena el conteo con unos 750 productos, cercano al stock del sistema, con diferencias variadas. También puedes borrar todos los conteos de este inventario.</p><div class="seg"><button data-a="demofill" data-m="faltan" aria-pressed="true">Relleno rápido de conteo</button><button data-a="democlear" aria-pressed="false">Borrar todos los conteos</button></div></div>':'')+'<p class="muted" style="margin:0 0 8px">El stock del sistema no se muestra mientras cuentas. Las diferencias se ven en tiempo real en la pestaña Variaciones.</p><div id="list"></div>'+
@@ -1358,6 +1376,181 @@ function openInv(id){U.view='inv';U.invId=id;U.tab=D.invs[id].status==='done'?'v
 
 /* ---------- eventos ---------- */
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&DASH.open){DASH.open=null;if(U.view==='dash')dashRender()}});
+/* ---------- cámara: lectura de etiquetas (OCR dentro de la app, sin internet) ---------- */
+var CAM={stream:null,worker:null,loading:null,busy:false,auto:true,on:false,ix:null,ov:null,cv:null,timer:null,torch:false};
+function camNorm(s){return String(s==null?'':s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function camFold(s){return camNorm(s).replace(/[^A-Z0-9]/g,'').replace(/[OQ]/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2')}
+function camWords(s){return camNorm(s).split(/[^A-Z0-9]+/).filter(Boolean)}
+function camTokOk(raw){var f=camFold(raw);return f.length>=3||(f.length===2&&/\d/.test(raw))}
+function camIndex(){
+  var M=meta(),key=U.invId+':'+M.length;
+  if(CAM.ix&&CAM.ix.key===key)return CAM.ix;
+  var sku={},skus=[],tok={},tk=[],W=[],idf={};
+  M.forEach(function(m,k){
+    var f=camFold(m.s);
+    if(f.length>=4){(sku[f]=sku[f]||[]).push(k);skus.push([f,k])}
+    var seen={},arr=[];
+    camWords(m.n+' '+m.s).concat(String(m.s).match(/\d{3,}/g)||[]).forEach(function(w){var fw=camFold(w);if(camTokOk(w)&&!seen[fw]){seen[fw]=1;arr.push(fw);(tok[fw]=tok[fw]||[]).push(k)}});
+    tk[k]=arr;
+  });
+  var N=M.length||1;
+  Object.keys(tok).forEach(function(w){idf[w]=Math.log(N/tok[w].length)});
+  M.forEach(function(m,k){var t=0;tk[k].forEach(function(w){t+=idf[w]});W[k]=t||1});
+  var byLen={};Object.keys(tok).forEach(function(w){if(w.length>=5)(byLen[w.length]=byLen[w.length]||[]).push(w)});
+  CAM.ix={key:key,sku:sku,skus:skus,tok:tok,idf:idf,W:W,byLen:byLen};
+  return CAM.ix;
+}
+/* Etiquetas de llantas: «SIZE 15X6.5», «OFFSET +40»; los nombres dicen «15 X 6.5» y «ET40». */
+function camPre(t){
+  var o=String(t||''),ex=[];
+  o.replace(/OFFSET\s*[+\-]?\s*(\d{2})/ig,function(m,n){ex.push('ET'+n)});
+  o=o.replace(/(\d)\s*[xX\u00d7]\s*(\d)/g,'$1 $2');
+  return o+' '+ex.join(' ');
+}
+/* ¿Se diferencian en un solo carácter (cambiado, de más o de menos)? */
+function camNear(a,b){
+  var la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return false;
+  var i=0;while(i<la&&i<lb&&a[i]===b[i])i++;
+  if(la===lb)return a.slice(i+1)===b.slice(i+1);
+  return la>lb?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1);
+}
+/* Busca en el inventario los productos que se parecen al texto leído. Devuelve [{k,s}] de mayor a menor puntaje. */
+function camMatch(text){
+  var ix=camIndex(),sc={};
+  var P=[];camWords(camPre(text)).forEach(function(r){P.push({r:r,f:camFold(r)});if(/^[CG]M\d$/.test(r))P.push({r:(r[0]==='C'?'G':'C')+r.slice(1),f:camFold((r[0]==='C'?'G':'C')+r.slice(1))})});
+  P=P.filter(function(p){return p.f.length>=2});
+  var cand={};
+  for(var a=0;a<P.length;a++){var j='',rj='';for(var b=a;b<P.length&&b<a+3;b++){j+=P[b].f;rj+=P[b].r;if(j.length>=4)cand[j]=cand[j]||/\d/.test(rj)}}
+  var cl=Object.keys(cand);
+  /* 1) el SKU completo aparece en el texto */
+  cl.forEach(function(c){var h=ix.sku[c];if(h)h.forEach(function(k){sc[k]=Math.max(sc[k]||0,(c.length>=5?100:70)+Math.min(c.length,20))})});
+  /* 2) el SKU aparece cortado, o con texto pegado de más (solo si lleva números de verdad) */
+  ix.skus.forEach(function(e){
+    var f=e[0],k=e[1];if(f.length<6||sc[k]>=100)return;
+    for(var n=0;n<cl.length;n++){var c=cl[n];if(c.length<5||!cand[c])continue;
+      if(c.length>f.length&&c.indexOf(f)>=0){sc[k]=Math.max(sc[k]||0,95);break}
+      if(c.length<f.length&&c.length>=Math.max(6,Math.ceil(f.length*0.75))&&f.indexOf(c)>=0){sc[k]=Math.max(sc[k]||0,Math.min(90,50+60*c.length/f.length));break}}
+  });
+  /* 3) palabras sueltas del nombre y partes del SKU, con más peso las poco comunes */
+  var part={},used={};
+  P.forEach(function(x){
+    var w=x.f;if(used[w]||!(w.length>=3||(w.length===2&&/\d/.test(x.r))))return;used[w]=1;
+    var l=ix.tok[w],id;
+    if(l){id=ix.idf[w]}
+    else if(w.length>=5){var cs=[].concat(ix.byLen[w.length-1]||[],ix.byLen[w.length]||[],ix.byLen[w.length+1]||[]);for(var z=0;z<cs.length;z++){if(camNear(w,cs[z])){l=ix.tok[cs[z]];id=ix.idf[cs[z]]*0.8;break}}}
+    if(!l||l.length>400)return;
+    l.forEach(function(k){part[k]=(part[k]||0)+id});
+  });
+  Object.keys(part).forEach(function(k){var q=part[k];if(q<2.4)return;sc[k]=(sc[k]||0)+Math.min(60,60*q/ix.W[k])});
+  return Object.keys(sc).map(function(k){return {k:+k,s:sc[k]}}).filter(function(x){return x.s>=15}).sort(function(a,b){return b.s-a.s}).slice(0,6);
+}
+function camLoadScript(src){return new Promise(function(ok,no){if(window.Tesseract)return ok();var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=function(){no(new Error('No se pudo cargar el lector de texto'))};document.head.appendChild(s)})}
+function camSet(t){var e=$('#camst');if(e)e.textContent=t}
+function camLoad(){
+  if(CAM.worker)return Promise.resolve(CAM.worker);
+  if(CAM.loading)return CAM.loading;
+  var base=new URL('vendor/ocr/',location.href).href;
+  CAM.loading=camLoadScript(base+'tesseract.min.js').then(function(){
+    camSet('Cargando el lector de texto (solo la primera vez)…');
+    return Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,
+      logger:function(m){if(!CAM.worker&&m&&m.status&&/load|init/i.test(m.status))camSet('Cargando el lector de texto… '+Math.round((m.progress||0)*100)+'%')}});
+  }).then(function(w){
+    return w.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'}).then(function(){CAM.worker=w;return w});
+  });
+  CAM.loading.catch(function(){CAM.loading=null});
+  return CAM.loading;
+}
+/* Pasa el cuadro a gris y estira el contraste para que el texto se lea mejor. */
+function camFrame(src,w,h){
+  var mx=1280,f=Math.min(1,mx/Math.max(w,h)),cw=Math.max(1,Math.round(w*f)),ch=Math.max(1,Math.round(h*f));
+  var c=CAM.cv||(CAM.cv=document.createElement('canvas'));c.width=cw;c.height=ch;
+  var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,cw,ch);
+  var d=x.getImageData(0,0,cw,ch),p=d.data,hist=new Uint32Array(256),n=cw*ch,i,j;
+  for(i=0,j=0;i<p.length;i+=4,j++){var v=(p[i]*299+p[i+1]*587+p[i+2]*114)/1000|0;p[i]=v;hist[v]++}
+  var lo=0,hi=255,acc=0;
+  for(i=0;i<256;i++){acc+=hist[i];if(acc>=n*0.02){lo=i;break}}
+  acc=0;for(i=255;i>=0;i--){acc+=hist[i];if(acc>=n*0.02){hi=i;break}}
+  if(hi-lo<30){lo=Math.max(0,lo-15);hi=Math.min(255,hi+15)}
+  var k=255/Math.max(1,hi-lo);
+  for(i=0;i<p.length;i+=4){var g=(p[i]-lo)*k;g=g<0?0:g>255?255:g;p[i]=p[i+1]=p[i+2]=g}
+  x.putImageData(d,0,0);
+  return c;
+}
+function camRun(src,w,h){
+  if(CAM.busy||!CAM.on)return;
+  CAM.busy=true;camSet(CAM.worker?'Leyendo la etiqueta…':'Iniciando el lector…');
+  return camLoad().then(function(wk){camSet('Leyendo la etiqueta…');return wk.recognize(camFrame(src,w,h))}).then(function(r){
+    var t=(r&&r.data&&r.data.text)||'';camShow(t);
+  }).catch(function(e){camSet('No se pudo leer: '+((e&&e.message)||e))}).then(function(){
+    CAM.busy=false;
+    if(CAM.on&&CAM.auto&&src===$('#camv')){clearTimeout(CAM.timer);CAM.timer=setTimeout(camTick,400)}
+  });
+}
+function camTick(){var v=$('#camv');if(!CAM.on||!v||!v.videoWidth)return;camRun(v,v.videoWidth,v.videoHeight)}
+function camShow(text){
+  var i=inv(),R=camMatch(text),tx=$('#camtx'),box=$('#camres');
+  var clean=text.replace(/\s+/g,' ').trim();
+  if(tx)tx.textContent=clean?'Leí: '+clean.slice(0,110)+(clean.length>110?'…':''):'No leí texto. Acerca la cámara, mejora la luz o toca «Linterna».';
+  if(!box)return;
+  if(!R.length){box.innerHTML=clean?'<p class="muted" style="margin:0">Ningún producto coincide todavía. Enfoca el SKU o el nombre impreso.</p>':'';camSet('Apunta al SKU o al nombre del producto');return}
+  box.innerHTML=R.map(function(x){var m=meta()[x.k],c=i.counts[x.k];
+    return '<button class="camc" data-cam="pick" data-k="'+x.k+'"><b>'+esc(m.n)+'</b><div class="meta"><span class="mono">'+esc(m.s)+'</span> · '+esc(m.l)+' › '+esc(m.b)+(c?' · <span class="chip ok">Contado: '+fmt(c.q)+'</span>':'')+'</div></button>'}).join('');
+  var top=R[0],sec=R[1];
+  if(top.s>=100&&(!sec||sec.s<=top.s-25)){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}camPick(top.k);return}
+  camSet(R.length+(R.length===1?' coincidencia':' coincidencias')+'. Toca la correcta o sigue enfocando.');
+}
+/* Abre la tarjeta del producto elegido para escribir la cantidad. */
+function camPick(k){
+  var m=meta()[k];if(!m)return;
+  camClose();
+  U.q=m.s;U.estado='todos';U.scope='all';U.linea='';U.limit=30;
+  render();
+  setTimeout(function(){var c=document.querySelector('.pc[data-i="'+k+'"]');if(!c)return;c.scrollIntoView({block:'center'});var f=c.querySelector('[data-f=q]');if(f){f.focus();if(f.select)f.select()}},80);
+  toast('Producto encontrado: '+m.s);
+}
+function camClose(){
+  CAM.on=false;clearTimeout(CAM.timer);
+  if(CAM.stream){CAM.stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});CAM.stream=null}
+  if(CAM.ov){CAM.ov.remove();CAM.ov=null}
+  CAM.torch=false;
+}
+function camOpen(){
+  if(CAM.on)return;
+  var o=document.createElement('div');o.className='ov camov';
+  o.innerHTML='<div class="camwrap" role="dialog" aria-modal="true"><div class="camhd"><b>Leer etiqueta con la cámara</b><button class="btn" data-cam="close">Cerrar</button></div>'+
+   '<div class="camvw"><video id="camv" playsinline muted autoplay></video><div class="camguide"></div><div class="camst" id="camst">Iniciando la cámara…</div></div>'+
+   '<div class="campn"><div class="muted" id="camtx" style="font-size:12.5px;min-height:16px"></div><div id="camres"></div>'+
+   '<div class="camact"><button class="btn pri" data-cam="now">Leer ahora</button><button class="btn" data-cam="auto" aria-pressed="true">Lectura automática: sí</button><button class="btn" data-cam="torch" hidden>Linterna</button><button class="btn" data-cam="file">Subir foto</button></div>'+
+   '<input type="file" id="camfile" accept="image/*" capture="environment" hidden></div></div>';
+  $('#layer').appendChild(o);CAM.ov=o;CAM.on=true;CAM.auto=true;
+  o.addEventListener('click',function(e){
+    var b=e.target.closest('[data-cam]');if(!b)return;var a=b.getAttribute('data-cam');
+    if(a==='close')camClose();
+    else if(a==='pick')camPick(+b.getAttribute('data-k'));
+    else if(a==='now'){clearTimeout(CAM.timer);camTick()}
+    else if(a==='auto'){CAM.auto=!CAM.auto;b.setAttribute('aria-pressed',CAM.auto?'true':'false');b.textContent='Lectura automática: '+(CAM.auto?'sí':'no');if(CAM.auto&&!CAM.busy)camTick()}
+    else if(a==='file')$('#camfile').click();
+    else if(a==='torch'){var tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(!tr)return;CAM.torch=!CAM.torch;tr.applyConstraints({advanced:[{torch:CAM.torch}]}).catch(function(){toast('Este teléfono no permite usar la linterna aquí')})}
+  });
+  $('#camfile').addEventListener('change',function(e){
+    var f=e.target.files&&e.target.files[0];if(!f)return;
+    var img=new Image(),u=URL.createObjectURL(f);
+    img.onload=function(){clearTimeout(CAM.timer);CAM.auto=false;var ab=$('[data-cam=auto]');if(ab){ab.setAttribute('aria-pressed','false');ab.textContent='Lectura automática: no'}camRun(img,img.naturalWidth,img.naturalHeight);setTimeout(function(){URL.revokeObjectURL(u)},3000)};
+    img.onerror=function(){camSet('No se pudo abrir la foto')};img.src=u;e.target.value='';
+  });
+  camLoad().catch(function(e){camSet('No se pudo cargar el lector: '+((e&&e.message)||e))});
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camSet('Este navegador no deja usar la cámara. Usa «Subir foto».');return}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(s){
+    if(!CAM.on){s.getTracks().forEach(function(t){t.stop()});return}
+    CAM.stream=s;var v=$('#camv');v.srcObject=s;
+    var tr=s.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
+    if(caps&&caps.torch){var tb=$('[data-cam=torch]');if(tb)tb.hidden=false}
+    v.onplaying=function(){camSet('Apunta al SKU o al nombre del producto');setTimeout(camTick,600)};
+    var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
+  }).catch(function(e){
+    var n=e&&e.name;camSet(n==='NotAllowedError'?'La cámara está bloqueada. Permítela en los ajustes del navegador o usa «Subir foto».':'No se pudo abrir la cámara. Usa «Subir foto».');
+  });
+}
 document.addEventListener('click',function(e){
   if(DASH.open&&!e.target.closest('.dd')){DASH.open=null;if(U.view==='dash'&&!e.target.closest('[data-a]'))dashRender()}
   var t=e.target.closest('[data-a]');if(!t)return;
@@ -1418,6 +1611,7 @@ document.addEventListener('click',function(e){
   else if(a==='clr'){var k=+card.getAttribute('data-i');delete inv().counts[k];save();if(U.estado==='hecho'){renderTabs()}else{card.outerHTML=cardHTML(meta()[k]);renderTabsOnly()}}
   else if(a==='demofill'){var dm=t.getAttribute('data-m');confirmBox('Relleno rápido de conteo','Esto reemplaza los conteos actuales de este inventario por datos de ejemplo, con unos 750 productos contados: algunos coinciden y otros tienen faltantes o sobrantes.','Rellenar',function(){fillDemo(dm);renderTabs();toast('Conteo de simulación cargado')})}
   else if(a==='democlear'){confirmBox('Borrar todos los conteos','Se borran todos los conteos y ubicaciones de este inventario.','Borrar',function(){var i5=inv();i5.counts={};i5.locs={};i5.status='open';i5.finishedAt=null;save();renderTabs()},'bad')}
+  else if(a==='cam')camOpen();
   else if(a==='addp')addProductModal();
   else if(a==='delp'){var kk=+card.getAttribute('data-i');confirmBox('Quitar producto','Se quita este producto agregado a mano y su conteo. No se puede deshacer.','Quitar',function(){removeAdded(kk);renderTabs()},'bad')}
   else if(a==='finish'){var i7=inv();if(!resOk(i7)){var er=$('#rerr');if(er)er.textContent=resMsg(i7);var f=$((i7.resp||'').trim().split(/\s+/).filter(Boolean).length<2?'#rs':'#cg');if(f)f.focus();toast('Completa el responsable y su cargo para terminar.')}else finishModal()}
