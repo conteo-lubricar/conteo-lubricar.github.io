@@ -250,7 +250,9 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .kpis.k3{grid-template-columns:repeat(3,1fr)}
-@media (max-width:560px){.kpis.k3{grid-template-columns:repeat(2,1fr)}}
+.kpis.kk{grid-auto-flow:column;grid-template-rows:auto auto}
+.kex{display:block;margin-top:6px;font-size:11.5px;line-height:1.35;color:var(--muted)}
+@media (max-width:560px){.kpis.k3{grid-template-columns:repeat(2,1fr)}.kpis.kk{grid-auto-flow:row;grid-template-rows:none}.kpis.kk .o1{order:1}.kpis.kk .o2{order:2}.kpis.kk .o3{order:3}.kpis.kk .o4{order:4}.kpis.kk .o5{order:5}.kpis.kk .o6{order:6}}
 .kpi{min-width:0}
 .kpi b{display:block;font:700 24px/1.1 var(--f-display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .kpi.wide{grid-column:1/-1}
@@ -1290,7 +1292,7 @@ function varExplain(i){
    '<div class="muted" style="margin-top:10px">'+(i.uncounted==='zero'?'Sin contar: se toman como 0. ':'Sin contar: mantienen el stock del sistema. ')+'El ERP no se consulta en vivo.'+(addedCount(i)?' <span class="chip acc">'+addedCount(i)+' agregado(s) a mano, con Sistema 0</span>':'')+'</div></div>';
 }
 function pc(n,d,sg){if(!d)return '0%';var p=n/d*100,t=(Math.abs(p)<10?Math.abs(p).toFixed(1):Math.round(Math.abs(p)).toString()).replace('.',',');return (sg&&p>0.0499?'+':(p<-0.0499?'−':''))+t+'%'}
-function kp(v,c,p,l){return '<div class="kpi"><b class="'+c+'">'+v+'</b><span>'+l+'</span><span class="kpct '+c+'">'+p+'</span></div>'}
+function kp(v,c,p,l,n,o){return '<div class="kpi o'+o+'"><b class="'+c+'">'+v+'</b><span>'+l+'</span><span class="kpct '+c+'">'+p+'</span><span class="kex">'+n+'</span></div>'}
 function varHTML(){
   var i=inv();
   var live=i.status!=='done',stl=stats();
@@ -1300,17 +1302,19 @@ function varHTML(){
   var cntN=all.filter(function(a){return a.counted}).length,sysU=all.reduce(function(t,a){return t+(a.sys>0?a.sys:0)},0);
   var nfl=all.filter(function(a){return a.nf}),nfU=nfl.reduce(function(t,a){return t+a.sys},0),nfV=nfl.reduce(function(t,a){return t+a.sysVal},0),nfLab=live?'Sin contar aún':'No encontrado';
   var dcN=all.filter(function(a){return a.dc}).length;
+  function topL(sg){var m={};dif.forEach(function(a){if((a.diff>0)===(sg>0)){m[a.m.l]=(m[a.m.l]||0)+a.diff}});var ks=Object.keys(m).sort(function(x,y){return Math.abs(m[y])-Math.abs(m[x])}).slice(0,3);if(!ks.length)return 'Sin diferencias de este tipo.';return 'Vienen sobre todo de las líneas de producto '+ks.map(function(k){return esc(k)+' ('+(sg>0?'+':'−')+fmt(Math.abs(m[k]))+')'}).join(', ')+'.'}
   var negN=all.filter(function(a){return a.m.ng>0}).length,negU2=all.reduce(function(t,a){return t+a.m.ng},0);
   var lineas={},marcas={},usos={};all.forEach(function(a){lineas[a.m.l]=1;marcas[a.m.k]=1;if(a.m.t)usos[a.m.t]=1});
   function pb(v,t){return '<button data-a="gmode" data-v="'+v+'" aria-pressed="'+(U.gmode===v)+'">'+t+'</button>'}
   var h=(live?'':'<div class="card" style="margin-top:0"><div class="row"><span><b>Conteo terminado</b><br><span class="muted">'+(isPlan(i)?'El CSV es la plantilla para subir a sbis. El xlsx trae el análisis de variaciones.':'Un solo xlsx con dos hojas, el nuevo inventario y el análisis de variaciones.')+'</span></span><span class="seg">'+(isPlan(i)?'<button class="btn pri" data-a="dlc">Descargar plantilla para sbis (CSV)</button><button class="btn" data-a="dlx">Descargar análisis (xlsx)</button>':'<button class="btn pri" data-a="dlx">Descargar archivo del cierre (xlsx)</button>')+'</span></div></div>')+
-  '<div class="kpis k3"><div class="kpi wide"><b>'+diasTxt(i)+'</b><span>'+(live?'lleva contando':'que tomó el conteo')+' · '+diasDet(i)+'</span></div>'+
-  kp(fmt(dif.length),'',pc(dif.length,cntN,false)+' de los '+fmt(cntN)+' productos contados','productos con diferencia')+
-  kp(fmt(dn),dn<0?'neg':'',pc(dn,sysU,true)+' de las unidades del sistema','unidades faltantes')+
-  kp((up>0?'+':'')+fmt(up),up>0?'pos':'',pc(up,sysU,true)+' de las unidades del sistema','unidades sobrantes')+
-  kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes')+
-  kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes')+
-  kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta')+
+  '<div class="kpis"><div class="kpi wide"><b>'+diasTxt(i)+'</b><span>'+(live?'lleva contando':'que tomó el conteo')+' · '+diasDet(i)+'</span></div></div>'+
+  '<div class="kpis k3 kk">'+
+  kp(fmt(dif.length),'',pc(dif.length,cntN,false)+' de los '+fmt(cntN)+' productos contados','productos con diferencia','Productos donde lo contado no coincide con el sistema.',1)+
+  kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta','Valor de los sobrantes menos el de los faltantes, calculado con el precio de venta al cliente sin IVA.',2)+
+  kp(fmt(dn),dn<0?'neg':'',pc(dn,sysU,true)+' de las unidades del sistema','unidades faltantes',topL(-1),3)+
+  kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes','Se calcula con el precio de venta al cliente sin IVA.',5)+
+  kp((up>0?'+':'')+fmt(up),up>0?'pos':'',pc(up,sysU,true)+' de las unidades del sistema','unidades sobrantes',topL(1),4)+
+  kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes','Se calcula con el precio de venta al cliente sin IVA.',6)+
   '</div>';
   function so(v,t,cur){return '<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(t)+'</option>'}
   var subs={},meds={};all.forEach(function(a){if(!U.gline||a.m.l===U.gline){subs[a.m.b]=1}if(a.m.m&&(!U.gline||a.m.l===U.gline))meds[a.m.m]=1});
