@@ -153,6 +153,8 @@ input[type=text],input[type=number],input[type=search],select{width:100%;backgro
 .inv:first-of-type{border-top:0}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:8px;border:1px solid var(--line)}
 .bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .3s}
+.bar.s3{display:flex}.bar.s3 i{flex:none;transition:width .3s}.bar.s3 i.s1{background:var(--brand)}.bar.s3 i.s2{background:var(--bad)}.bar.s3 i.s3{background:var(--muted);opacity:.55}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font:12px var(--f-body);color:var(--muted)}.leg b{color:var(--ink);font-weight:700}.leg u{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;text-decoration:none}.leg u.s1{background:var(--brand)}.leg u.s2{background:var(--bad)}.leg u.s3{background:var(--muted);opacity:.55}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .tools .wide{grid-column:1/-1}
 .fl{display:block}.fl>span{display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:3px}
@@ -508,8 +510,8 @@ function finalQty(m){
   return i.uncounted==='zero'?0:m.q;
 }
 function stats(){
-  var i=inv(),M=meta(),t={rows:M.length,withStock:0,doneStock:0,done:0,uncStock:0,unc:0};
-  M.forEach(function(m){var c=i.counts[m.i];if(m.q>0)t.withStock++;if(c){t.done++;if(m.q>0)t.doneStock++}else{t.unc++;if(m.q>0)t.uncStock++}});
+  var i=inv(),M=meta(),t={rows:M.length,withStock:0,doneStock:0,done:0,disc:0,uncStock:0,unc:0};
+  M.forEach(function(m){var c=i.counts[m.i];if(m.q>0)t.withStock++;if(c&&c.d){t.disc++}else if(c){t.done++;if(m.q>0)t.doneStock++}else{t.unc++;if(m.q>0)t.uncStock++}});
   return t;
 }
 
@@ -712,7 +714,7 @@ function buildReport(i,extra){
   var R=[['ANÁLISIS DE VARIACIONES DEL INVENTARIO'],[],
    ['Tienda',s?s.name:''],['Bodega',bodegaName(i)],['Inventario',i.name],['Archivo del ERP usado como stock del sistema',i.file||''],['Archivo cargado el',dstr(i.created)],
    ['Conteo terminado el',i.finishedAt?dstr(i.finishedAt):'En curso (aún no terminado)'],['Días que tomó el conteo',diasTxt(i)+' ('+diasDet(i)+')'],['Responsable del conteo',i.resp||''],['Cargo',i.cargo||''],[],
-   ['Productos en el archivo',st.rows],['Productos con stock en el sistema',st.withStock],['Productos contados',st.done],['Productos sin contar',st.unc],['Productos con stock sin contar',st.uncStock],['PRODUCTOS NO ENCONTRADOS (con stock en el sistema, sin contar)',nfl.length],['Unidades no encontradas',nfU],['Valor de los productos no encontrados (a precio base)',Math.round(nfV)],
+   ['Productos en el archivo',st.rows],['Productos con stock en el sistema',st.withStock],['Productos contados',st.done],['Productos descontinuados',st.disc],['Productos sin contar',st.unc],['Productos con stock sin contar',st.uncStock],['PRODUCTOS NO ENCONTRADOS (con stock en el sistema, sin contar)',nfl.length],['Unidades no encontradas',nfU],['Valor de los productos no encontrados (a precio base)',Math.round(nfV)],
    ['Productos sin contar',i.uncounted==='zero'?'Quedaron en 0':'Mantienen el stock del sistema'],['Productos agregados a mano',addedCount(i)],[],
    ['Productos con diferencia',dif.length],['Unidades faltantes',dn],['Unidades sobrantes',up],['Dinero perdido por faltantes (a precio base)',Math.round(vd)],['Valor de los sobrantes (a precio base)',Math.round(vu)],['Diferencia neta (a precio base)',Math.round(vu+vd)],
    ['Valor del stock según el sistema',Math.round(sysV)],['Valor del stock contado',Math.round(finV)]];
@@ -795,7 +797,7 @@ function buildReport(i,extra){
   /* ---- hoja Detalle por producto ---- */
   var H=['Línea de producto','Sublínea de producto','Marca','Medida','Producto (SKU · nombre)','Producto','Sistema','Contado','Diferencia','Precio base','Valor de la diferencia ($)','Estado','Con diferencia','No encontrado','Ubicación en la bodega','Agregado a mano'];
   var D=[H];
-  A.forEach(function(a){var m=a.m;D.push([m.l,m.l+' › '+m.b,m.k,m.m||'(sin medida)',m.s+' · '+m.n,m.n,a.sys,a.fin,a.diff,m.p,Math.round(a.val),a.nf?'No encontrado':(!a.counted?'Sin contar':(a.diff<0?'Faltante':a.diff>0?'Sobrante':'Sin diferencia')),a.diff!==0?'Sí':'No',a.nf?'Sí':'No',i.locs[m.i]||'',m.x?'Sí':'No'])});
+  A.forEach(function(a){var m=a.m;D.push([m.l,m.l+' › '+m.b,m.k,m.m||'(sin medida)',m.s+' · '+m.n,m.n,a.sys,a.fin,a.diff,m.p,Math.round(a.val),a.nf?'No encontrado':(a.dc?'Descontinuado':(!a.counted?'Sin contar':(a.diff<0?'Faltante':a.diff>0?'Sobrante':'Sin diferencia'))),a.diff!==0?'Sí':'No',a.nf?'Sí':'No',i.locs[m.i]||'',m.x?'Sí':'No'])});
   var wd=XLSX.utils.aoa_to_sheet(D);
   wd['!cols']=[22,34,14,14,16,48,10,10,11,12,16,15,12,12,16,12].map(function(x){return {wch:x}});
   wd['!autofilter']={ref:'A1:P'+(nD+1)};
@@ -1113,7 +1115,7 @@ function storeHTML(){
     h+='<div class="card" style="border-left:5px solid var(--accent)"><div class="row"><div><span class="chip acc">BODEGA</span><h3 style="font:700 26px/1.1 var(--f-display);text-transform:uppercase;margin-top:6px">'+esc(b.name)+'</h3><span class="muted">'+L.length+' inventario'+(L.length===1?'':'s')+'</span></div><div class="seg">'+(canCreate()?'<button data-a="newinv" data-b="'+b.id+'" aria-pressed="true">+ Nuevo inventario</button>':'')+'<button data-a="renb" data-b="'+b.id+'" aria-pressed="false">Renombrar</button>'+(s.bodegas.length>1&&!L.length?'<button data-a="delb" data-b="'+b.id+'" aria-pressed="false">Eliminar</button>':'')+'</div></div>';
     if(!L.length)h+='<p class="muted" style="margin:10px 0 0">Aún no hay inventarios en esta bodega. Sube la plantilla de la guía de inventario de sbis para empezar.</p>';
     L.forEach(function(i){
-      var done=Object.keys(i.counts).length;
+      var done=cntDone(i);
       h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+dstr(i.created)+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">'+(i.status==='done'?'Ver resultados':'Continuar con el conteo')+'</button>'+(ADMIN?'<button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button>':'')+'</div></div>';
     });
     h+='</div>';
@@ -1121,6 +1123,12 @@ function storeHTML(){
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">Crear la bodega</h3><p class="muted" style="margin:4px 0 0">Cada tienda parte con una bodega genérica. Agrega las que falten.</p><div class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="text" id="nb" placeholder="Nombre de la bodega, por ejemplo Bodega de neumáticos" maxlength="60"><button class="btn pri" data-a="addb">Crear bodega nueva</button></div></div>';
   return h;
 }
+function pctTxt(x,n){var v=n?x/n*100:0;return (v>0&&v<10?v.toFixed(1):Math.round(v).toString()).replace('.',',')+'%'}
+function progBar(st){var n=st.rows||1;function w(x){return (x/n*100)+'%'}function sg(c,x){return '<i class="'+c+'" style="width:'+w(x)+(x>0?';min-width:3px':'')+'"></i>'}
+  return sg('s1',st.done)+sg('s2',st.unc)+sg('s3',st.disc)}
+function progLeg(st){var n=st.rows;function it(c,l,x){return '<span><u class="'+c+'"></u>'+l+' <b>'+fmt(x)+'</b> ('+pctTxt(x,n)+')</span>'}
+  return it('s1','Contados',st.done)+it('s2','Sin contar',st.unc)+it('s3','Descontinuados',st.disc)}
+function cntDone(i){var c=i.counts||{};return Object.keys(c).filter(function(k){return c[k]&&c[k].q!=null&&!c[k].d}).length}
 function invHTML(){
   var i=inv(),s=D.stores[i.storeId],st=stats();
   var pct=st.rows?Math.round(st.done/st.rows*100):0;
@@ -1146,11 +1154,11 @@ function contarShell(){
   function so(v,t,cur){return '<option value="'+v+'"'+(cur===v?' selected':'')+'>'+t+'</option>'}
   var ce=canEdit(i);
   return (!ce?'<div class="warn">'+(i.status==='done'?'Este inventario está cerrado. Solo puedes ver los conteos.':'Solo lectura. Para contar, un administrador tiene que activarte el modo editor.')+'</div>':(i.status==='done'?'<div class="warn">Este inventario está cerrado. Puedes seguir editando conteos; el análisis y el archivo se actualizan.</div>':''))+
-  '<div class="card" style="margin-top:0"><div class="row"><span><b class="num" id="pdone" style="font:700 28px var(--f-display)">'+fmt(st.done)+'</b> <span class="muted">de '+fmt(st.rows)+' productos contados</span></span><span class="chip" id="ppct">'+pct+'%</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>'+
+  '<div class="card" style="margin-top:0"><div class="row"><span><b class="num" id="pdone" style="font:700 28px var(--f-display)">'+fmt(st.done)+'</b> <span class="muted">de '+fmt(st.rows)+' productos contados</span></span><span class="chip" id="ppct">'+pctTxt(st.done,st.rows)+'</span></div><div class="bar s3" id="pbar" role="img" aria-label="Contados, sin contar y descontinuados">'+progBar(st)+'</div><div class="leg" id="pleg">'+progLeg(st)+'</div></div>'+
   '<div class="kpis" id="nfbox" style="margin:0 0 10px">'+nfBox()+'</div>'+
   '<div class="card" style="padding:12px 14px"><b style="font:700 14px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)">Filtros de búsqueda de productos</b><p class="muted" style="margin:2px 0 8px">Estos filtros cambian qué productos ves, no modifican ningún dato.</p><div class="tools" style="margin:0"><label class="fl wide"><span>Buscar por SKU o nombre</span><input type="search" id="q" placeholder="Escribe el SKU o parte del nombre" autocomplete="off" value="'+esc(U.q)+'"></label>'+
   '<div class="fl wide"><button class="btn pri" data-a="cam" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Leer etiqueta con la cámara</button></div>'+
-  '<label class="fl wide"><span>Filtrar por línea de producto</span><select id="fl">'+opt+'</select></label><label class="fl"><span>Filtrar por estado</span><select id="fe">'+so('pend','Pendientes',U.estado)+so('hecho','Contados',U.estado)+so('todos','Todos',U.estado)+'</select></label>'+
+  '<label class="fl wide"><span>Filtrar por línea de producto</span><select id="fl">'+opt+'</select></label><label class="fl"><span>Filtrar por estado</span><select id="fe">'+so('pend','Pendientes',U.estado)+so('hecho','Contados',U.estado)+so('disc','Descontinuados',U.estado)+so('todos','Todos',U.estado)+'</select></label>'+
   '<label class="fl"><span>Filtrar por stock</span><select id="fs">'+so('all','Todos los productos',U.scope)+so('stock','Solo con stock en el sistema',U.scope)+'</select></label><label class="fl"><span>Ordenar por</span><select id="fo">'+so('linea','Línea de producto',U.orden)+so('nombre','Nombre',U.orden)+so('ubic','Ubicación en la bodega',U.orden)+'</select></label></div></div>'+
   ''+(MODO_PRUEBAS?'<div class="card" style="border-style:dashed;padding:12px 14px"><b>Simulación</b><p class="muted" style="margin:2px 0 8px">Rellena el conteo con unos 750 productos, cercano al stock del sistema, con diferencias variadas. También puedes borrar todos los conteos de este inventario.</p><div class="seg"><button data-a="demofill" data-m="faltan" aria-pressed="true">Relleno rápido de conteo</button><button data-a="democlear" aria-pressed="false">Borrar todos los conteos</button></div></div>':'')+'<p class="muted" style="margin:0 0 8px">El stock del sistema no se muestra mientras cuentas. Las diferencias se ven en tiempo real en la pestaña Variaciones.</p><div id="list"></div>'+
   (!ce?'':'<div class="card" style="padding:12px 14px"><b>¿Encontraste un producto que no está en la lista?</b><p class="muted" style="margin:2px 0 8px">Si hay un producto en la bodega que nadie ingresó al ERP, agrégalo aquí con sus datos y su cantidad.'+(addedCount(i)?' Agregados a mano en este conteo: <b>'+addedCount(i)+'</b>.':'')+'</p><button class="btn pri" data-a="addp">+ Agregar producto</button></div>');
@@ -1160,8 +1168,8 @@ function filtered(){
   var L=meta().filter(function(m){
     if(U.scope==='stock'&&m.q<=0&&!(m.ng>0)&&!i.counts[m.i]&&!q.length)return false;
     if(U.linea&&m.l!==U.linea)return false;
-    var c=!!i.counts[m.i];
-    if(!q.length){if(U.estado==='pend'&&c)return false;if(U.estado==='hecho'&&!c)return false}
+    var cc=i.counts[m.i],c=!!cc,dd=!!(cc&&cc.d);
+    if(!q.length){if(U.estado==='pend'&&c)return false;if(U.estado==='hecho'&&(!c||dd))return false;if(U.estado==='disc'&&!dd)return false}
     if(q.length){var hay=(m.n+' '+m.s+' '+(i.locs[m.i]||'')).toLowerCase();for(var k=0;k<q.length;k++)if(hay.indexOf(q[k])<0)return false}
     return true;
   });
@@ -1275,7 +1283,7 @@ function confirmCount(card){
   var fl=filtered().some(function(m){return m.i===k});if(fl){card.outerHTML=cardHTML(meta()[k]);renderTabsOnly()}else{renderTabs()}
   var nc=$('.pc[data-i="'+k+'"] .cnt');if(nc){nc.classList.remove('pop');void nc.offsetWidth;nc.classList.add('pop')}
 }
-function renderTabsOnly(){var st=stats(),b=$('.tab b');if(b)b.textContent=fmt(st.done)+'/'+fmt(st.rows);var pct=st.rows?Math.round(st.done/st.rows*100):0;var bar=$('.bar i');if(bar)bar.style.width=pct+'%';var pd=$('#pdone');if(pd)pd.textContent=fmt(st.done);var pp=$('#ppct');if(pp)pp.textContent=pct+'%';var nb=$('#nfbox');if(nb)nb.innerHTML=nfBox()}
+function renderTabsOnly(){var st=stats(),b=$('.tab b');if(b)b.textContent=fmt(st.done)+'/'+fmt(st.rows);var bar=$('#pbar');if(bar)bar.innerHTML=progBar(st);var lg=$('#pleg');if(lg)lg.innerHTML=progLeg(st);var pd=$('#pdone');if(pd)pd.textContent=fmt(st.done);var pp=$('#ppct');if(pp)pp.textContent=pctTxt(st.done,st.rows);var nb=$('#nfbox');if(nb)nb.innerHTML=nfBox()}
 
 /* --- variaciones --- */
 function nfBox(){
@@ -1299,7 +1307,7 @@ function varHTML(){
   var all=analysis(),dif=all.filter(function(a){return a.diff!==0});
   var up=0,dn=0,vu=0,vd=0;dif.forEach(function(a){if(a.diff>0){up+=a.diff;vu+=a.val}else{dn+=a.diff;vd+=a.val}});
   var sysV=all.reduce(function(s,a){return s+a.sysVal},0),finV=all.reduce(function(s,a){return s+a.fin*a.m.p},0);
-  var cntN=all.filter(function(a){return a.counted}).length,sysU=all.reduce(function(t,a){return t+(a.sys>0?a.sys:0)},0);
+  var cntN=all.filter(function(a){return a.counted&&!a.dc}).length,sysU=all.reduce(function(t,a){return t+(a.sys>0?a.sys:0)},0);
   var nfl=all.filter(function(a){return a.nf}),nfU=nfl.reduce(function(t,a){return t+a.sys},0),nfV=nfl.reduce(function(t,a){return t+a.sysVal},0),nfLab=live?'Sin contar aún':'No encontrado';
   var dcN=all.filter(function(a){return a.dc}).length;
   function topL(sg){var m={};dif.forEach(function(a){if((a.diff>0)===(sg>0)){m[a.m.l]=(m[a.m.l]||0)+a.diff}});var ks=Object.keys(m).sort(function(x,y){return Math.abs(m[y])-Math.abs(m[x])}).slice(0,3);if(!ks.length)return 'Sin diferencias de este tipo.';return 'Vienen sobre todo de las líneas de producto '+ks.map(function(k){return esc(k)+' ('+(sg>0?'+':'−')+fmt(Math.abs(m[k]))+')'}).join(', ')+'.'}
@@ -1354,7 +1362,7 @@ function finishModal(){
   var i=inv(),st=stats();
   var bad=st.unc>0;
   var o=modal('<h2>¿Estás seguro que terminaste de contar?</h2><p>Revisa estos números antes de cerrar.</p>'+
-   '<div class="kpis"><div class="kpi"><b>'+fmt(st.done)+'</b><span>productos contados</span></div><div class="kpi"><b class="'+(bad?'neg':'')+'">'+fmt(st.unc)+'</b><span>sin contar</span></div></div>'+
+   '<div class="kpis"><div class="kpi"><b>'+fmt(st.done)+'</b><span>productos contados</span></div><div class="kpi"><b class="'+(bad?'neg':'')+'">'+fmt(st.unc)+'</b><span>sin contar</span></div><div class="kpi"><b>'+fmt(st.disc)+'</b><span>descontinuados</span></div></div>'+
    (bad?'<div class="warn">Hay '+fmt(st.unc)+' productos sin contar ('+fmt(st.uncStock)+' con stock en el sistema). Se van a registrar con 0 unidades en el inventario nuevo.</div>':'')+
    '<label class="opt"><input type="checkbox" id="sure"><span>Confirmo que terminé de contar esta bodega. El conteo se puede reabrir y editar después.</span></label>',
    [{label:'Seguir contando'},{label:'Terminar y descargar',cls:'pri',id:'go',fn:function(o){
@@ -1844,7 +1852,7 @@ function adminHTML(){
    '<p class="muted" style="margin:2px 0 0">Del más reciente al más antiguo.</p>'+
    '<label class="fl" style="margin:10px 0 4px"><span>Sucursal</span><select id="isuc"><option value="">Todas las sucursales ('+LA.length+')</option>'+Object.keys(D.stores).map(function(k){var n=LA.filter(function(i){return i.storeId===k}).length;return '<option value="'+esc(k)+'"'+(SF===k?' selected':'')+'>'+esc(D.stores[k].name)+' ('+n+')</option>'}).join('')+'</select></label>';
   if(!L.length)h+='<p class="muted" style="margin:6px 0 0">'+(SF?'Esta sucursal todavía no tiene inventarios.':'Todavía no hay inventarios.')+'</p>';
-  L.forEach(function(i){var s=D.stores[i.storeId]||{name:''},done=Object.keys(i.counts||{}).length;
+  L.forEach(function(i){var s=D.stores[i.storeId]||{name:''},done=cntDone(i);
     h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+' · '+dstr(i.created)+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">Abrir</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
   });
   h+='</div>';
