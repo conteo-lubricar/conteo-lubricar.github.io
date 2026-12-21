@@ -328,6 +328,10 @@ tr.nfrow td{background:var(--bad-soft)}
 .run button i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px;min-height:34px}
+.ordbox{margin:12px 0;padding:10px 12px;border:1px dashed var(--over);border-radius:12px;background:var(--over-soft)}
+.ordlab{display:block;font:700 12px var(--f-body);color:var(--over);margin-bottom:6px;letter-spacing:.2px}
+.seg.ord button{border-radius:8px;border-color:var(--over);background:transparent;color:var(--over)}
+.seg.ord button[aria-pressed=true]{background:var(--over);color:#0e1a28;border-color:var(--over)}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .seg button[aria-pressed=true] .muted{color:var(--accent-ink);opacity:.8}
 .opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:14px}
@@ -1320,6 +1324,7 @@ function varHTML(){
    '<label class="fl"><span>Medida de neumático</span><select id="gmd">'+opts(meds,U.gmed,'Todas')+'</select></label></div>'+
    '<div class="fl"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Mostrar</span><div class="seg">'+[['all','Todos'],['dif','Con diferencia'],['dc','Descontinuados ('+fmt(dcN)+')'],['nf',live?'Sin contar':'No encontrados']].map(function(o){return '<button data-a="pview" data-v="'+o[0]+'" aria-pressed="'+(U.pview===o[0])+'">'+o[1]+'</button>'}).join('')+'</div></div>'+
    '<div class="fl" style="margin:10px 0"><span style="display:block;font:600 12px var(--f-body);color:var(--muted);margin-bottom:4px">Agrupar por</span><div class="seg">'+pb('linea','Línea de producto')+pb('sub','Sublínea de producto')+pb('marca','Marca')+pb('medida','Medida de neumático')+pb('prod','Producto')+'</div></div>'+
+   '<div class="fl ordbox"><span class="ordlab">⇅ Ordenar la tabla (no quita productos)</span><div class="seg ord">'+[['diff','desc','Diferencia ▼','de mayor a menor'],['diff','asc','Diferencia ▲','de menor a mayor'],['val','desc','Valor $ ▼','de mayor a menor'],['val','asc','Valor $ ▲','de menor a mayor'],['','desc','Automático','por mayor valor sin importar el signo']].map(function(o){var on=(U.vcol||'')===o[0]&&(o[0]===''||U.vdir===o[1]);return '<button data-a="vset" data-c="'+o[0]+'" data-d="'+o[1]+'" aria-pressed="'+on+'" title="'+o[3]+'">'+o[2]+'</button>'}).join('')+'</div></div>'+
    '<p class="muted" style="margin:0 0 8px">'+(isPlan(i)?'La marca y el tipo de producto vienen de la plantilla de sbis.':'La marca se toma del nombre del producto, porque el archivo del ERP no trae esa columna.')+'</p>'+
    '<div id="vres">'+varTable()+'</div></div>';
   return h;
@@ -1637,6 +1642,7 @@ document.addEventListener('click',function(e){
     U.gmode='prod';U.plimit=40;renderTabs();window.scrollTo(0,0)}
   else if(a==='gclear'){U.gline='';U.gsub='';U.gmarca='';U.guso='';U.gmed='';U.gq='';U.pview='all';U.plimit=40;renderTabs()}
   else if(a==='pview'){U.pview=t.getAttribute('data-v');if(U.pview==='dc')U.gmode='prod';U.plimit=40;renderTabs()}
+  else if(a==='vset'){U.vcol=t.getAttribute('data-c')||'';U.vdir=t.getAttribute('data-d')||'desc';renderTabs()}
   else if(a==='vsort'){var c5=t.getAttribute('data-c');if(U.vcol!==c5){U.vcol=c5;U.vdir='desc'}else if(U.vdir==='desc')U.vdir='asc';else{U.vcol='';U.vdir='desc'}renderTabs()}
   else if(a==='pmore'){U.plimit+=60;renderTabs()}
 });
