@@ -659,7 +659,7 @@ function scopeRows(){
   if(U.gmed)A=A.filter(function(a){return a.m.m===U.gmed});
   if(U.gmode==='medida')A=A.filter(function(a){return a.m.m});
   if(q)A=A.filter(function(a){return (a.m.n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()+' '+a.m.s.toLowerCase()).indexOf(q)>=0});
-  if(U.pview==='nf')A=A.filter(function(a){return a.nf});
+  if(U.pview==='nf'){var lv=inv().status!=='done';A=A.filter(function(a){return lv?!a.counted:a.nf})}
   else if(U.pview==='dif')A=A.filter(function(a){return a.diff!==0});
   else if(U.pview==='dc')A=A.filter(function(a){return a.dc});
   return A;
