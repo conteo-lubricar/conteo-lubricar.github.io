@@ -616,8 +616,8 @@ async function saveFile(filename,data,mime){
   }catch(e){toast('No se pudo descargar el archivo')}
 }
 function slug(s){return String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')}
-function planName(i){return 'reajuste_planilla_'+slug(bodegaName(i)||'bodega').toLowerCase().replace(/-/g,'_')+'.csv'}
-function fileBase(i){var d=new Date(i.finishedAt||Date.now());return 'reporte-stock-'+slug(bodegaName(i)||'bodega')+'-'+d.getDate()+'.'+(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)}
+function fileBase(i){var d=new Date(i.finishedAt||Date.now()),p=function(n){return (n<10?'0':'')+n};return 'Stock bodega '+String(bodegaName(i)||'bodega').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim()+' '+p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()}
+function planName(i){return fileBase(i)+'.csv'}
 
 /* ---------- análisis ---------- */
 function analysis(){
