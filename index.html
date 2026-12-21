@@ -494,7 +494,7 @@ function buildMeta(i){
   var x=i.ix,out=[];
   for(var k=0;k<i.rows.length;k++){
     var r=i.rows[k],raw=Number(r[x.cant])||0,n=fixText(r[x.articulo]),l=x.linea>=0?fixText(r[x.linea]):'',b=x.sublinea>=0?fixText(r[x.sublinea]):'';
-    out.push({i:k,n:n,s:String(r[x.sku]==null?'':r[x.sku]),l:l||'(sin línea de producto)',b:b||'(sin sublínea)',q:raw<0?0:raw,ng:raw<0?-raw:0,
+    var sa=i.sadj&&i.sadj[k];out.push({i:k,n:n,s:String(r[x.sku]==null?'':r[x.sku]),l:l||'(sin línea de producto)',b:b||'(sin sublínea)',q:sa?Math.max(0,Number(sa.q)||0):(raw<0?0:raw),q0:raw<0?0:raw,sa:sa||null,ng:sa?0:(raw<0?-raw:0),
       p:x.precio>=0?(Number(r[x.precio])||0):((i.prices&&i.prices[String(r[x.sku])])||0),x:!!(i.extra&&i.extra[k]),m:medida(n),k:(x.marca>=0&&r[x.marca]!=null&&String(r[x.marca]).trim()!==''?fixText(r[x.marca]):marca(n)),t:(x.uso>=0&&r[x.uso]!=null?fixText(r[x.uso]):''),f:x.fecha>=0?r[x.fecha]:null});
   }
   return out;
@@ -680,7 +680,7 @@ function varTable(){
     var T={sys:0,fin:0,diff:0,val:0};P.forEach(function(a){T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.val+=a.val});
     h+='<div class="tw"><table><thead><tr><th>Producto</th>'+vth('sys','Sistema','h-sys')+vth('fin','Contado','h-cnt')+vth('diff','Dif.','h-dif')+vth('val','Valor de la diferencia ($)','h-val')+'</tr></thead><tbody>';
     h+='<tr class="tot"><td>'+tl+' ('+fmt(P.length)+' productos)</td><td>'+fmt(T.sys)+'</td><td>'+fmt(T.fin)+'</td><td class="'+(T.diff<0?'neg':T.diff>0?'pos':'')+'">'+sgn(T.diff)+'</td><td class="'+(T.val<0?'neg':T.val>0?'pos':'')+'">'+money(T.val)+'</td></tr>';
-    P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.dc?' · <span class="nftag">descontinuado</span>':'')+(a.m.x?' · agregado a mano':'')+(a.m.ng>0?' · <span class="nftag">'+negTxt(a.m.ng)+'</span>':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
+    P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.m.sa?' · <span class="nftag">sistema ajustado (planilla '+fmt(a.m.q0)+')</span>':'')+(a.dc?' · <span class="nftag">descontinuado</span>':'')+(a.m.x?' · agregado a mano':'')+(a.m.ng>0?' · <span class="nftag">'+negTxt(a.m.ng)+'</span>':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
     if(!P.length)h+='<tr><td colspan="5" class="muted">No hay productos con estos filtros.</td></tr>';
     h+='</tbody></table></div>'+(P.length>U.plimit?'<div style="text-align:center;margin-top:8px"><button class="btn" data-a="pmore">Mostrar más ('+fmt(P.length-U.plimit)+' restantes)</button> <button class="btn" data-a="pall">Mostrar todos</button></div>':'');
     return h;
@@ -952,7 +952,7 @@ function latestInv(sid,bid){var best=null;Object.keys(D.invs).forEach(function(k
 function invAgg(i){
   var x=i.ix||{},R=i.rows||[],o={n:R.length,sys:0,fin:0,diff:0,fal:0,sob:0,nd:0,done:Object.keys(i.counts||{}).length,lines:{},neg:0,negU:0};
   for(var k=0;k<R.length;k++){
-    var r=R[k],q0=Number(r[x.cant])||0,q=q0<0?0:q0,c=i.counts[k],f=c?c.q:(i.uncounted==='zero'?0:q),d=f-q;
+    var r=R[k],q0=Number(r[x.cant])||0,sa0=i.sadj&&i.sadj[k];if(sa0)q0=Number(sa0.q)||0;var q=q0<0?0:q0,c=i.counts[k],f=c?c.q:(i.uncounted==='zero'?0:q),d=f-q;
     if(q0<0){o.neg++;o.negU+=-q0}
     var ln=(x.linea>=0?fixText(r[x.linea]):'')||'(sin línea de producto)';
     var g=o.lines[ln]||(o.lines[ln]={sys:0,fin:0,diff:0,n:0,nd:0});
@@ -1256,7 +1256,7 @@ function addProductModal(){
 function removeAdded(k){
   var i=inv();i.rows.splice(k,1);
   function shift(obj){var o={};Object.keys(obj||{}).forEach(function(key){var n=+key;if(n===k)return;o[n>k?n-1:n]=obj[key]});return o}
-  i.counts=shift(i.counts);i.locs=shift(i.locs);i.extra=shift(i.extra);
+  i.counts=shift(i.counts);i.locs=shift(i.locs);i.extra=shift(i.extra);i.sadj=shift(i.sadj||{});
   save();METAID=null;
 }
 function readLoc(card){var v=[].map.call(card.querySelectorAll('[data-f=loc]'),function(e){return e.value.trim().replace(/-/g,'')});return v.some(Boolean)?v.join('-'):''}
@@ -1688,7 +1688,7 @@ function chunkList(rows){var a=[];for(var k=0;k<rows.length;k+=CH)a.push(JSON.st
 function lastCh(rows){return rows.length?JSON.stringify(rows.slice(Math.floor((rows.length-1)/CH)*CH)):''}
 function headOf(i){return {storeId:i.storeId||'',bodegaId:i.bodegaId||'',name:i.name||'',created:i.created||0,status:i.status||'open',finishedAt:i.finishedAt||null,file:i.file||'',sheet:i.sheet||'',
   headersJson:JSON.stringify(i.headers||[]),ixJson:JSON.stringify(i.ix||{}),uncounted:i.uncounted||'keep',resp:i.resp||'',cargo:i.cargo||'',createdBy:i.createdBy||'',nrows:i.rows.length,rv:i.rows.length+':'+lastCh(i.rows).length}}
-function snapOf(i,ch){return {head:headOf(i),counts:jmap(i.counts),locs:jmap(i.locs),extra:jmap(i.extra),prices:jmap(i.prices),ch:ch||chunkList(i.rows)}}
+function snapOf(i,ch){return {head:headOf(i),counts:jmap(i.counts),locs:jmap(i.locs),extra:jmap(i.extra),prices:jmap(i.prices),sadj:jmap(i.sadj),ch:ch||chunkList(i.rows)}}
 function chunkId(id,n){return 'r_'+id+'_'+n}
 function cloudErr(e){var c=e&&e.code||'';if(/permission-denied/.test(c))return 'No tienes permiso para guardar ese cambio.';return 'No se pudo guardar en línea ('+(c||(e&&e.message)||'error')+'). Revisa la conexión.'}
 function flush(){
@@ -1699,7 +1699,7 @@ function flush(){
     var i=D.invs[id],p=SYN[id];
     if(!p){var s=snapOf(i);SYN[id]=s;
       s.ch.forEach(function(c,n){ops.push({op:'set',c:'app',id:chunkId(id,n),data:{json:c,inv:id}})});
-      ops.push({op:'set',c:'invs',id:id,data:Object.assign({},s.head,{counts:i.counts||{},locs:i.locs||{},extra:i.extra||{},prices:i.prices||{}})});
+      ops.push({op:'set',c:'invs',id:id,data:Object.assign({},s.head,{counts:i.counts||{},locs:i.locs||{},extra:i.extra||{},prices:i.prices||{},sadj:i.sadj||{}})});
       return}
     var h=headOf(i),pairs=[];
     if(h.rv!==p.head.rv){var ch=chunkList(i.rows);
@@ -1707,7 +1707,7 @@ function flush(){
       for(var n=ch.length;n<p.ch.length;n++)ops.push({op:'del',c:'app',id:chunkId(id,n)});
       p.ch=ch}
     HF.forEach(function(f){if(h[f]!==p.head[f]){pairs.push([[f],h[f]]);p.head[f]=h[f]}});
-    ['counts','locs','extra','prices'].forEach(function(f){var cur=jmap(i[f]),old=p[f]||(p[f]={});
+    ['counts','locs','extra','prices','sadj'].forEach(function(f){var cur=jmap(i[f]),old=p[f]||(p[f]={});
       Object.keys(cur).forEach(function(k){if(cur[k]!==old[k]){pairs.push([[f,k],i[f][k]]);old[k]=cur[k]}});
       Object.keys(old).forEach(function(k){if(!(k in cur)){pairs.push([[f,k],undefined]);delete old[k]}});
     });
@@ -1719,7 +1719,7 @@ function flush(){
   for(var a=0;a<ops.length;a+=400)window.LubDB.batch(ops.slice(a,a+400)).catch(function(e){toast(cloudErr(e))});
 }
 function invFrom(id,d,rows){return {id:id,storeId:d.storeId,bodegaId:d.bodegaId,name:d.name||'',created:d.created||0,status:d.status||'open',finishedAt:d.finishedAt||null,file:d.file||'',sheet:d.sheet||'',
-  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},prices:d.prices||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||''}}
+  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},prices:d.prices||{},sadj:d.sadj||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||''}}
 function loadRows(id,nrows,tries){
   var P=[];for(var n=0;n<Math.ceil(nrows/CH);n++)P.push(window.LubDB.get('app',chunkId(id,n)));
   return Promise.all(P).then(function(L){
@@ -1753,9 +1753,9 @@ function onInvs(changes){
     HF.forEach(function(f){var rv=d[f]===undefined?(f==='finishedAt'?null:''):d[f];if(rv===p.head[f])return;
       if(h[f]===p.head[f]){setHead(i,f,rv);headCh=true;if(f==='rv'||f==='nrows')rowsCh=true}
       p.head[f]=rv});
-    ['counts','locs','extra'].forEach(function(f){var R=d[f]||{},rj=jmap(R),old=p[f],cur=jmap(i[f]);if(!i[f])i[f]={};
-      Object.keys(rj).forEach(function(k){if(rj[k]===old[k])return;if(cur[k]===old[k]){i[f][k]=R[k];keys.push(k);if(f==='extra')extraCh=true}old[k]=rj[k]});
-      Object.keys(old).forEach(function(k){if(k in rj)return;if(cur[k]===old[k]){delete i[f][k];keys.push(k);if(f==='extra')extraCh=true}delete old[k]});
+    ['counts','locs','extra','sadj'].forEach(function(f){var R=d[f]||{},rj=jmap(R),old=p[f],cur=jmap(i[f]);if(!i[f])i[f]={};
+      Object.keys(rj).forEach(function(k){if(rj[k]===old[k])return;if(cur[k]===old[k]){i[f][k]=R[k];keys.push(k);if(f==='extra')extraCh=true;if(f==='sadj')METAID=null}old[k]=rj[k]});
+      Object.keys(old).forEach(function(k){if(k in rj)return;if(cur[k]===old[k]){delete i[f][k];keys.push(k);if(f==='extra')extraCh=true;if(f==='sadj')METAID=null}delete old[k]});
     });
     if(rowsCh&&!LOADING[id]){LOADING[id]=1;
       loadRows(id,d.nrows||0).then(function(rows){delete LOADING[id];var j=D.invs[id],q=SYN[id];if(!j||!q)return;
