@@ -266,6 +266,9 @@ th:first-child,td:first-child{text-align:left;white-space:normal;min-width:150px
 th{background:var(--soft);font-size:12px;color:var(--muted);position:sticky;top:0}
 th.h-sys{color:var(--over);box-shadow:inset 0 3px 0 var(--over)}
 th.h-cnt{color:var(--ok);box-shadow:inset 0 3px 0 var(--ok)}
+th.srt{cursor:pointer;user-select:none;-webkit-user-select:none}
+th.srt .sar{opacity:.5;font-size:10px;white-space:nowrap}
+th.srt.on .sar{opacity:1;color:var(--accent)}
 th.h-dif{color:var(--accent);box-shadow:inset 0 3px 0 var(--accent)}
 th.h-val{color:var(--ink);box-shadow:inset 0 3px 0 var(--muted)}
 th.h-nf{color:var(--bad);box-shadow:inset 0 3px 0 var(--bad)}
@@ -432,7 +435,7 @@ var COLS={bodega:'Bodega',sublinea:'Sublinea',linea:'Linea',articulo:'Articulo',
 var NORM={bodega:'bodega',sublinea:'sublinea',linea:'linea',articulo:'articulo',sku:'sku',cantidadstock:'cant',fechaultimomovimiento:'fecha',preciobasearticulo:'precio'};
 var D=fresh();
 var U={view:'home',storeId:null,invId:null,tab:'contar',scope:'all',linea:'',estado:'todos',orden:'linea',q:'',limit:30,
-  gmode:'linea',gline:'',gsub:'',gmarca:'',guso:'',gmed:'',gq:'',gfilter:'',pview:'all',plimit:40};
+  gmode:'linea',gline:'',gsub:'',gmarca:'',guso:'',gmed:'',gq:'',gfilter:'',pview:'all',plimit:40,vcol:'',vdir:'desc'};
 var META=null,METAID=null,toastT=null,saveT=null;
 
 /* ---------- utilidades ---------- */
@@ -637,7 +640,7 @@ function groups(rows){
     var o=g[k]||(g[k]={k:k,sys:0,fin:0,diff:0,val:0,sysVal:0,n:0,nd:0,nf:0});
     o.sys+=a.sys;o.fin+=a.fin;o.diff+=a.diff;o.val+=a.val;o.sysVal+=a.sysVal;o.n++;if(a.diff!==0)o.nd++;if(a.nf)o.nf++;
   });
-  return Object.keys(g).map(function(k){return g[k]}).sort(function(a,b){return Math.abs(b.val)-Math.abs(a.val)||Math.abs(b.diff)-Math.abs(a.diff)});
+  return Object.keys(g).map(function(k){return g[k]}).sort(vsorter());
 }
 function scopeRows(){
   var A=analysis(),q=U.gq.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -654,15 +657,24 @@ function scopeRows(){
   return A;
 }
 function filtrosActivos(){return !!(U.gline||U.gsub||U.gmarca||U.guso||U.gmed||U.gq.trim()||U.pview!=='all')}
+function vsorter(){
+  var c=U.vcol;if(!c)return function(a,b){return Math.abs(b.val)-Math.abs(a.val)||Math.abs(b.diff)-Math.abs(a.diff)};
+  var d=U.vdir==='asc'?1:-1;
+  return function(a,b){return d*((a[c]||0)-(b[c]||0))||Math.abs(b.val)-Math.abs(a.val)}
+}
+function vth(c,label,cls){
+  var on=U.vcol===c,ar=on?(U.vdir==='asc'?' ▲':' ▼'):'';
+  return '<th class="'+cls+' srt'+(on?' on':'')+'" data-a="vsort" data-c="'+c+'" role="button" title="Tocar para ordenar de mayor a menor o de menor a mayor">'+label+'<span class="sar">'+(ar||' ⇅')+'</span></th>';
+}
 function varTable(){
   var i=inv(),live=i.status!=='done',nfLab=live?'Sin contar aún':'No encontrado',h='';
   var rows=scopeRows(),prodMode=U.gmode==='prod';
   var pvLab=U.pview==='dc'?'descontinuados':U.pview==='dif'?'con diferencia':U.pview==='nf'?(live?'sin contar':'no encontrados'):'';
   var tl=filtrosActivos()?'Total de lo que ves':'Total de la bodega';
   if(prodMode){
-    var P=rows.slice().sort(function(a,b){return Math.abs(b.val)-Math.abs(a.val)||Math.abs(b.diff)-Math.abs(a.diff)});
+    var P=rows.slice().sort(vsorter());
     var T={sys:0,fin:0,diff:0,val:0};P.forEach(function(a){T.sys+=a.sys;T.fin+=a.fin;T.diff+=a.diff;T.val+=a.val});
-    h+='<div class="tw"><table><thead><tr><th>Producto</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th class="h-val">Valor de la diferencia ($)</th></tr></thead><tbody>';
+    h+='<div class="tw"><table><thead><tr><th>Producto</th>'+vth('sys','Sistema','h-sys')+vth('fin','Contado','h-cnt')+vth('diff','Dif.','h-dif')+vth('val','Valor de la diferencia ($)','h-val')+'</tr></thead><tbody>';
     h+='<tr class="tot"><td>'+tl+' ('+fmt(P.length)+' productos)</td><td>'+fmt(T.sys)+'</td><td>'+fmt(T.fin)+'</td><td class="'+(T.diff<0?'neg':T.diff>0?'pos':'')+'">'+sgn(T.diff)+'</td><td class="'+(T.val<0?'neg':T.val>0?'pos':'')+'">'+money(T.val)+'</td></tr>';
     P.slice(0,U.plimit).forEach(function(a){h+='<tr'+(a.nf?' class="nfrow"':'')+'><td>'+esc(a.m.n)+'<div class="muted mono">'+esc(a.m.s)+(a.nf?' · <span class="nftag">'+nfLab+'</span>':(a.counted?'':' · sin contar'))+(a.dc?' · <span class="nftag">descontinuado</span>':'')+(a.m.x?' · agregado a mano':'')+(a.m.ng>0?' · <span class="nftag">'+negTxt(a.m.ng)+'</span>':'')+'</div></td><td>'+fmt(a.sys)+'</td><td>'+(a.nf?'<span class="nftag">—</span>':fmt(a.fin))+'</td><td class="'+(a.diff<0?'neg':a.diff>0?'pos':'')+'">'+sgn(a.diff)+'</td><td class="'+(a.val<0?'neg':a.val>0?'pos':'')+'">'+money(a.val)+'</td></tr>'});
     if(!P.length)h+='<tr><td colspan="5" class="muted">No hay productos con estos filtros.</td></tr>';
@@ -671,7 +683,7 @@ function varTable(){
   }
   var G=groups(rows),T2=G.reduce(function(t,g){t.sys+=g.sys;t.fin+=g.fin;t.diff+=g.diff;t.val+=g.val;t.n+=g.n;t.nd+=g.nd;t.nf+=g.nf;return t},{sys:0,fin:0,diff:0,val:0,n:0,nd:0,nf:0});
   if(U.gmode==='medida'&&!U.gline)h+='<p class="muted" style="margin:0 0 8px">Las medidas se leen del nombre del artículo, así que solo aparecen neumáticos y reencauche.</p>';
-  h+='<div class="tw"><table><thead><tr><th>Grupo</th><th class="h-sys">Sistema</th><th class="h-cnt">Contado</th><th class="h-dif">Dif.</th><th class="h-val">Valor de la diferencia ($)</th><th>%</th><th>Prod. c/dif.</th><th class="h-nf">'+(live?'Sin contar':'No encontrados')+'</th></tr></thead><tbody>';
+  h+='<div class="tw"><table><thead><tr><th>Grupo</th>'+vth('sys','Sistema','h-sys')+vth('fin','Contado','h-cnt')+vth('diff','Dif.','h-dif')+vth('val','Valor de la diferencia ($)','h-val')+'<th>%</th><th>Prod. c/dif.</th><th class="h-nf">'+(live?'Sin contar':'No encontrados')+'</th></tr></thead><tbody>';
   h+='<tr class="tot"><td>'+tl+'</td><td>'+fmt(T2.sys)+'</td><td>'+fmt(T2.fin)+'</td><td class="'+(T2.diff<0?'neg':T2.diff>0?'pos':'')+'">'+sgn(T2.diff)+'</td><td class="'+(T2.val<0?'neg':T2.val>0?'pos':'')+'">'+money(T2.val)+'</td><td class="'+(T2.diff<0?'neg':T2.diff>0?'pos':'')+'">'+(T2.sys?(T2.diff/T2.sys*100).toFixed(1)+'%':(T2.diff?'—':'0.0%'))+'</td><td>'+T2.nd+' de '+T2.n+'</td><td class="'+(T2.nf?'nftag':'')+'">'+fmt(T2.nf)+'</td></tr>';
   G.forEach(function(g){h+='<tr class="clk" data-a="gpick" data-k="'+esc(g.k)+'"><td>'+esc(g.k)+'</td><td>'+fmt(g.sys)+'</td><td>'+fmt(g.fin)+'</td><td class="'+(g.diff<0?'neg':g.diff>0?'pos':'')+'">'+sgn(g.diff)+'</td><td class="'+(g.val<0?'neg':g.val>0?'pos':'')+'">'+money(g.val)+'</td><td class="'+(g.diff<0?'neg':g.diff>0?'pos':'')+'">'+(g.sys?(g.diff/g.sys*100).toFixed(1)+'%':(g.diff?'—':'0.0%'))+'</td><td>'+g.nd+' de '+g.n+'</td><td class="'+(g.nf?'nftag':'')+'">'+fmt(g.nf)+'</td></tr>'});
   if(!G.length)h+='<tr><td colspan="8" class="muted">No hay productos con estos filtros.</td></tr>';
@@ -1625,6 +1637,7 @@ document.addEventListener('click',function(e){
     U.gmode='prod';U.plimit=40;renderTabs();window.scrollTo(0,0)}
   else if(a==='gclear'){U.gline='';U.gsub='';U.gmarca='';U.guso='';U.gmed='';U.gq='';U.pview='all';U.plimit=40;renderTabs()}
   else if(a==='pview'){U.pview=t.getAttribute('data-v');if(U.pview==='dc')U.gmode='prod';U.plimit=40;renderTabs()}
+  else if(a==='vsort'){var c5=t.getAttribute('data-c');if(U.vcol!==c5){U.vcol=c5;U.vdir='desc'}else if(U.vdir==='desc')U.vdir='asc';else{U.vcol='';U.vdir='desc'}renderTabs()}
   else if(a==='pmore'){U.plimit+=60;renderTabs()}
 });
 document.addEventListener('input',function(e){
