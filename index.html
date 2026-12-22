@@ -594,7 +594,7 @@ function planAoa(i){
   i.rows.forEach(function(r,k){
     var m=M[k],c=i.counts[k],disc=!!(c&&c.d),fq=finalQty(m),raw=m.q>0?m.q:(m.ng>0?-m.ng:0),obs='';
     if(disc&&fq===0&&raw<=0)return;
-    if(!disc&&fq===0&&raw===0)return;
+    if(!disc&&!c&&fq===0&&raw===0)return;
     if(disc)obs=fq>0?'Producto descontinuado con inventario':'Producto descontinuado';
     if(m.ng>0)obs+=(obs?'. ':'')+negTxt(m.ng);
     if(m.x)obs+=(obs?'. ':'')+'Agregado a mano en la app';
