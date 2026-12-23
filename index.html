@@ -1190,8 +1190,8 @@ function filtered(){
 }
 function cardHTML(m){
   var i=inv(),c=i.counts[m.i],loc=i.locs[m.i]||'',d=c?c.q-m.q:0;
-  if(!canEdit(i))return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div>'+(loc?'<div class="muted" style="margin-top:4px">Ubicación en la bodega: '+esc(loc)+'</div>':'')+'</div><div style="text-align:right"><div class="cnt"><span>Contado</span><b>'+(c?fmt(c.q):'—')+'</b></div>'+(c&&c.d?'<div class="chip">Descontinuado</div>':'')+'</div></div></div>';
-  var sys='';
+  if(!canEdit(i))return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div>'+(loc?'<div class="muted" style="margin-top:4px">Ubicación en la bodega: '+esc(loc)+'</div>':'')+'</div><div style="text-align:right">'+(i.showsys?'<div class="cnt"><span>Sistema (sbis)</span><b>'+fmt(m.q)+'</b></div>':'')+'<div class="cnt"><span>Contado</span><b>'+(c?fmt(c.q):'—')+'</b></div>'+(c&&c.d?'<div class="chip">Descontinuado</div>':'')+'</div></div></div>';
+  var sys=i.showsys?'<div class="cnt"><span>Sistema (sbis)</span><b>'+fmt(m.q)+'</b></div>':'';
   var res=c?'<div class="cnt"><span>Contado</span><b>'+fmt(c.q)+'</b></div>'+(c.d?'<div class="chip" style="margin-top:4px">Descontinuado</div>':''):'';
   return '<div class="pc'+(c?' done':'')+'" data-i="'+m.i+'"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div><h4>'+esc(m.n)+'</h4><div class="meta"><span class="mono">'+esc(m.s)+'</span>'+(m.x?' <span class="chip acc">Agregado a mano</span>':'')+' · '+esc(m.l)+' › '+esc(m.b)+(m.m?' · '+esc(m.m):'')+'</div></div><div style="text-align:right">'+sys+'<div style="margin-top:4px">'+res+'</div></div></div>'+
    '<div class="lblrow">Dónde está en la bodega <span class="muted">(opcional)</span></div><div class="locs">'+['Pasillo','Estante','Nivel'].map(function(n,k){var ex=['2','B','3'][k];return '<label class="lc"><span>'+n+'</span><input type="text" data-f="loc" data-k="'+k+'" placeholder="Ej. '+ex+'" value="'+esc((loc.split('-')[k]||'').trim())+'" maxlength="6"></label>'}).join('')+'</div>'+
@@ -1704,13 +1704,13 @@ document.addEventListener('keydown',function(e){
    Administración. Cada teléfono guarda una copia para seguir contando sin conexión. */
 var OWNER_HASH='a4e724ab18ddc03247b8af2e9196971440442d063ab9a11aa77350fc5baa87a9';
 var ME='',ADMIN=false,EDITOR=false,OWNER=false,CLOUD=false,STARTED=false,SYN={},STORES_SYN=null,STORES_READY=false,CH=300,RT=null,UNSUB=[],MEMBERS=null,LOADING={},PEND={},CHECK=function(){};
-var HF=['storeId','bodegaId','name','created','status','finishedAt','file','sheet','headersJson','ixJson','uncounted','resp','cargo','createdBy','nrows','rv'];
+var HF=['storeId','bodegaId','name','created','status','finishedAt','file','sheet','headersJson','ixJson','uncounted','resp','cargo','createdBy','showsys','nrows','rv'];
 function sj(v){if(v&&typeof v==='object'&&!Array.isArray(v)){var o={};Object.keys(v).sort().forEach(function(k){o[k]=v[k]});return JSON.stringify(o)}return JSON.stringify(v)}
 function jmap(o){var r={};Object.keys(o||{}).forEach(function(k){r[k]=sj(o[k])});return r}
 function chunkList(rows){var a=[];for(var k=0;k<rows.length;k+=CH)a.push(JSON.stringify(rows.slice(k,k+CH)));return a}
 function lastCh(rows){return rows.length?JSON.stringify(rows.slice(Math.floor((rows.length-1)/CH)*CH)):''}
 function headOf(i){return {storeId:i.storeId||'',bodegaId:i.bodegaId||'',name:i.name||'',created:i.created||0,status:i.status||'open',finishedAt:i.finishedAt||null,file:i.file||'',sheet:i.sheet||'',
-  headersJson:JSON.stringify(i.headers||[]),ixJson:JSON.stringify(i.ix||{}),uncounted:i.uncounted||'keep',resp:i.resp||'',cargo:i.cargo||'',createdBy:i.createdBy||'',nrows:i.rows.length,rv:i.rows.length+':'+lastCh(i.rows).length}}
+  headersJson:JSON.stringify(i.headers||[]),ixJson:JSON.stringify(i.ix||{}),uncounted:i.uncounted||'keep',resp:i.resp||'',cargo:i.cargo||'',createdBy:i.createdBy||'',showsys:!!i.showsys,nrows:i.rows.length,rv:i.rows.length+':'+lastCh(i.rows).length}}
 function snapOf(i,ch){return {head:headOf(i),counts:jmap(i.counts),locs:jmap(i.locs),extra:jmap(i.extra),prices:jmap(i.prices),costs:jmap(i.costs),sadj:jmap(i.sadj),ch:ch||chunkList(i.rows)}}
 function chunkId(id,n){return 'r_'+id+'_'+n}
 function cloudErr(e){var c=e&&e.code||'';if(/permission-denied/.test(c))return 'No tienes permiso para guardar ese cambio.';return 'No se pudo guardar en línea ('+(c||(e&&e.message)||'error')+'). Revisa la conexión.'}
@@ -1742,7 +1742,7 @@ function flush(){
   for(var a=0;a<ops.length;a+=400)window.LubDB.batch(ops.slice(a,a+400)).catch(function(e){toast(cloudErr(e))});
 }
 function invFrom(id,d,rows){return {id:id,storeId:d.storeId,bodegaId:d.bodegaId,name:d.name||'',created:d.created||0,status:d.status||'open',finishedAt:d.finishedAt||null,file:d.file||'',sheet:d.sheet||'',
-  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},prices:d.prices||{},costs:d.costs||{},sadj:d.sadj||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||''}}
+  headers:JSON.parse(d.headersJson||'[]'),ix:JSON.parse(d.ixJson||'{}'),rows:rows,counts:d.counts||{},locs:d.locs||{},extra:d.extra||{},prices:d.prices||{},costs:d.costs||{},sadj:d.sadj||{},uncounted:d.uncounted||'keep',resp:d.resp||'',cargo:d.cargo||'',createdBy:d.createdBy||'',showsys:!!d.showsys}}
 function loadRows(id,nrows,tries){
   var P=[];for(var n=0;n<Math.ceil(nrows/CH);n++)P.push(window.LubDB.get('app',chunkId(id,n)));
   return Promise.all(P).then(function(L){
