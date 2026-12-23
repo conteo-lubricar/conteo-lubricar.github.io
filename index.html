@@ -407,7 +407,7 @@ img,svg,video{max-width:100%}
 .camhd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .camhd b{font:700 20px/1 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
 .camvw{position:relative;flex:1 1 40%;min-height:180px;background:#000;overflow:hidden}
-.camvw video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camvw video,.camvw canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camguide{position:absolute;left:6%;right:6%;top:18%;bottom:18%;border:2px dashed rgba(245,154,77,.85);border-radius:12px;pointer-events:none}
 .camst{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(14,26,40,.82);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:13px}
 .campn{flex:0 1 auto;max-height:55%;overflow:auto;padding:10px 12px 14px;display:grid;gap:8px;border-top:1px solid var(--line)}
@@ -1525,6 +1525,21 @@ function camRun(src,w,h){
     if(CAM.on&&CAM.auto&&src===$('#camv')){clearTimeout(CAM.timer);CAM.timer=setTimeout(camTick,400)}
   });
 }
+/* Congela la imagen y la lee; el botón pasa a «Tomar otra foto» para volver a la cámara en vivo. */
+function camShot(b){
+  var v=$('#camv'),box=$('#camvw');
+  if(CAM.frozen){
+    var sn=$('#camsnap');if(sn)sn.remove();
+    CAM.frozen=false;if(v){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){})}
+    b.textContent='Capturar y leer';var r=$('#camres');if(r)r.innerHTML='';var tx=$('#camtx');if(tx)tx.textContent='';
+    camSet('Apunta al SKU o al nombre y toca «Capturar y leer»');return;
+  }
+  if(CAM.busy||!v||!v.videoWidth){camSet('La cámara aún no está lista');return}
+  var c=document.createElement('canvas');c.id='camsnap';c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  v.pause();box.insertBefore(c,box.querySelector('.camguide'));CAM.frozen=true;b.textContent='Tomar otra foto';
+  camRun(c,c.width,c.height);
+}
 function camTick(){var v=$('#camv');if(!CAM.on||!v||!v.videoWidth)return;camRun(v,v.videoWidth,v.videoHeight)}
 function camShow(text){
   var i=inv(),R=camMatch(text),tx=$('#camtx'),box=$('#camres');
@@ -1557,24 +1572,23 @@ function camOpen(){
   if(CAM.on)return;
   var o=document.createElement('div');o.className='ov camov';
   o.innerHTML='<div class="camwrap" role="dialog" aria-modal="true"><div class="camhd"><b>Leer etiqueta con la cámara</b><button class="btn" data-cam="close">Cerrar</button></div>'+
-   '<div class="camvw"><video id="camv" playsinline muted autoplay></video><div class="camguide"></div><div class="camst" id="camst">Iniciando la cámara…</div></div>'+
+   '<div class="camvw" id="camvw"><video id="camv" playsinline muted autoplay></video><div class="camguide"></div><div class="camst" id="camst">Iniciando la cámara…</div></div>'+
    '<div class="campn"><div class="muted" id="camtx" style="font-size:12.5px;min-height:16px"></div><div id="camres"></div>'+
-   '<div class="camact"><button class="btn pri" data-cam="now">Leer ahora</button><button class="btn" data-cam="auto" aria-pressed="true">Lectura automática: sí</button><button class="btn" data-cam="torch" hidden>Linterna</button><button class="btn" data-cam="file">Subir foto</button></div>'+
+   '<div class="camact"><button class="btn pri" data-cam="now">Capturar y leer</button><button class="btn" data-cam="torch" hidden>Linterna</button><button class="btn" data-cam="file">Subir foto</button></div>'+
    '<input type="file" id="camfile" accept="image/*" capture="environment" hidden></div></div>';
-  $('#layer').appendChild(o);CAM.ov=o;CAM.on=true;CAM.auto=true;
+  $('#layer').appendChild(o);CAM.ov=o;CAM.on=true;CAM.auto=false;CAM.frozen=false;
   o.addEventListener('click',function(e){
     var b=e.target.closest('[data-cam]');if(!b)return;var a=b.getAttribute('data-cam');
     if(a==='close')camClose();
     else if(a==='pick')camPick(+b.getAttribute('data-k'));
-    else if(a==='now'){clearTimeout(CAM.timer);camTick()}
-    else if(a==='auto'){CAM.auto=!CAM.auto;b.setAttribute('aria-pressed',CAM.auto?'true':'false');b.textContent='Lectura automática: '+(CAM.auto?'sí':'no');if(CAM.auto&&!CAM.busy)camTick()}
+    else if(a==='now')camShot(b)
     else if(a==='file')$('#camfile').click();
     else if(a==='torch'){var tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(!tr)return;CAM.torch=!CAM.torch;tr.applyConstraints({advanced:[{torch:CAM.torch}]}).catch(function(){toast('Este teléfono no permite usar la linterna aquí')})}
   });
   $('#camfile').addEventListener('change',function(e){
     var f=e.target.files&&e.target.files[0];if(!f)return;
     var img=new Image(),u=URL.createObjectURL(f);
-    img.onload=function(){clearTimeout(CAM.timer);CAM.auto=false;var ab=$('[data-cam=auto]');if(ab){ab.setAttribute('aria-pressed','false');ab.textContent='Lectura automática: no'}camRun(img,img.naturalWidth,img.naturalHeight);setTimeout(function(){URL.revokeObjectURL(u)},3000)};
+    img.onload=function(){clearTimeout(CAM.timer);camRun(img,img.naturalWidth,img.naturalHeight);setTimeout(function(){URL.revokeObjectURL(u)},3000)};
     img.onerror=function(){camSet('No se pudo abrir la foto')};img.src=u;e.target.value='';
   });
   camLoad().catch(function(e){camSet('No se pudo cargar el lector: '+((e&&e.message)||e))});
@@ -1584,7 +1598,7 @@ function camOpen(){
     CAM.stream=s;var v=$('#camv');v.srcObject=s;
     var tr=s.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
     if(caps&&caps.torch){var tb=$('[data-cam=torch]');if(tb)tb.hidden=false}
-    v.onplaying=function(){camSet('Apunta al SKU o al nombre del producto');setTimeout(camTick,600)};
+    v.onplaying=function(){camSet('Apunta al SKU o al nombre y toca «Capturar y leer»')};
     var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
   }).catch(function(e){
     var n=e&&e.name;camSet(n==='NotAllowedError'?'La cámara está bloqueada. Permítela en los ajustes del navegador o usa «Subir foto».':'No se pudo abrir la cámara. Usa «Subir foto».');
