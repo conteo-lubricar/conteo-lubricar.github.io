@@ -531,7 +531,7 @@ document.addEventListener('change',function(e){var el=e.target;if(!el||el.id!=='
   fr.readAsArrayBuffer(el.files[0])});
 document.addEventListener('change',function(e){var el=e.target;if(!el||el.id!=='cfile'||!el.files||!el.files[0])return;
   var fr=new FileReader();fr.onload=function(){try{var c=parseCosts(fr.result),n=Object.keys(c).length;if(!n){toast('El archivo no trae ningún costo mayor a 0.');return}
-    var i=inv();i.costs=c;save();METAID=null;render();toast(n+' costos cargados.')}catch(x){toast((x&&x.message)||'No se pudo leer el archivo.')}};
+    var i=inv();i.costs=Object.assign({},i.costs||{},c);save();METAID=null;render();toast(n+' costos cargados o actualizados.')}catch(x){toast((x&&x.message)||'No se pudo leer el archivo.')}};
   fr.readAsArrayBuffer(el.files[0])});
 function csvToAoa(buf){
   var u=new Uint8Array(buf),t;
