@@ -641,7 +641,7 @@ function planName(i){return fileBase(i)+'.csv'}
 /* ---------- análisis ---------- */
 function analysis(){
   var M=meta();
-  return M.map(function(m){var f=finalQty(m);return {m:m,sys:m.q,fin:f,diff:f-m.q,val:m.q>0?(f-m.q)*m.p:0,sysVal:m.q*m.p,counted:!!inv().counts[m.i],dc:!!(inv().counts[m.i]&&inv().counts[m.i].d),nf:!inv().counts[m.i]&&m.q>0}});
+  return M.map(function(m){var f=finalQty(m);return {m:m,sys:m.q,fin:f,diff:f-m.q,val:(m.q>0&&f>0)?(f-m.q)*m.p:0,sysVal:m.q*m.p,counted:!!inv().counts[m.i],dc:!!(inv().counts[m.i]&&inv().counts[m.i].d),nf:!inv().counts[m.i]&&m.q>0}});
 }
 function groupKey(a){
   if(U.gmode==='linea')return a.m.l;
@@ -1326,11 +1326,11 @@ function varHTML(){
   '<div class="kpis"><div class="kpi wide"><b>'+diasTxt(i)+'</b><span>'+(live?'lleva contando':'que tomó el conteo')+' · '+diasDet(i)+'</span></div></div>'+
   '<div class="kpis k3 kk">'+
   kp(fmt(dif.length),'',pc(dif.length,cntN,false)+' de los '+fmt(cntN)+' productos contados','productos con diferencia','Productos donde lo contado no coincide con el sistema.',1)+
-  kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta','Valor de los sobrantes menos el de los faltantes, calculado como cantidad por el último precio de compra del producto, sin IVA y con el descuento del proveedor. Si un producto no tiene costo cargado, se usa su precio de venta.',2)+
+  kp(money(vu+vd),(vu+vd)<0?'neg':(vu+vd)>0?'pos':'',pc(vu+vd,sysV,true)+' del valor del sistema','diferencia neta','Valor de los sobrantes menos el de los faltantes, calculado como cantidad por el último precio de compra del producto, sin IVA y con el descuento del proveedor. Si un producto no tiene costo cargado, se usa su precio de venta. Si el conteo real de un producto es 0, no suma ni resta valor.',2)+
   kp(fmt(dn),dn<0?'neg':'',pc(dn,sysU,true)+' de las unidades del sistema','unidades faltantes',topL(-1),3)+
-  kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes','Se calcula como cantidad por el último precio de compra del producto, sin IVA y con el descuento del proveedor. Si un producto no tiene costo cargado, se usa su precio de venta.',5)+
+  kp(money(vd),vd<0?'neg':'',pc(vd,sysV,true)+' del valor del sistema','dinero perdido por faltantes','Se calcula como cantidad por el último precio de compra del producto, sin IVA y con el descuento del proveedor. Si un producto no tiene costo cargado, se usa su precio de venta. Si el conteo real de un producto es 0, no suma ni resta valor.',5)+
   kp((up>0?'+':'')+fmt(up),up>0?'pos':'',pc(up,sysU,true)+' de las unidades del sistema','unidades sobrantes',topL(1),4)+
-  kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes','Se calcula como cantidad por el último precio de compra del producto, sin IVA y con el descuento del proveedor. Si un producto no tiene costo cargado, se usa su precio de venta.',6)+
+  kp((vu>0?'+':'')+money(vu),vu>0?'pos':'',pc(vu,sysV,true)+' del valor del sistema','valor de los sobrantes','Se calcula como cantidad por el último precio de compra del producto, sin IVA y con el descuento del proveedor. Si un producto no tiene costo cargado, se usa su precio de venta. Si el conteo real de un producto es 0, no suma ni resta valor.',6)+
   '</div>';
   function so(v,t,cur){return '<option value="'+esc(v)+'"'+(cur===v?' selected':'')+'>'+esc(t)+'</option>'}
   var subs={},meds={};all.forEach(function(a){if(!U.gline||a.m.l===U.gline){subs[a.m.b]=1}if(a.m.m&&(!U.gline||a.m.l===U.gline))meds[a.m.m]=1});
