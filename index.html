@@ -435,7 +435,6 @@ var STORES=[
  {id:'coquimbo-matriz',name:'Coquimbo Matriz',sub:'Barrio Industrial, Gerónimo Méndez 1700'},
  {id:'tierras-blancas',name:'Tierras Blancas',sub:'Coquimbo (en el ERP la bodega se llama Linares)',bodega:'Linares'},
  {id:'ovalle',name:'Ovalle',sub:'Región de Coquimbo'},
- {id:'illapel',name:'Illapel',sub:'Región de Coquimbo'},
  {id:'pudahuel',name:'Pudahuel',sub:'Santiago'},
  {id:'la-florida',name:'La Florida',sub:'Santiago'}
 ];
@@ -1875,7 +1874,7 @@ function adminHTML(){
   var SF=U.isuc&&D.stores[U.isuc]?U.isuc:'',L=SF?LA.filter(function(i){return i.storeId===SF}):LA;
   h+='<div class="card"><h3 style="font:700 20px var(--f-display);text-transform:uppercase">'+(SF?'Inventarios de '+esc(D.stores[SF].name):'Todos los inventarios')+' ('+L.length+')</h3>'+
    '<p class="muted" style="margin:2px 0 0">Del más reciente al más antiguo.</p>'+
-   '<label class="fl" style="margin:10px 0 4px"><span>Sucursal</span><select id="isuc"><option value="">Todas las sucursales ('+LA.length+')</option>'+Object.keys(D.stores).map(function(k){var n=LA.filter(function(i){return i.storeId===k}).length;return '<option value="'+esc(k)+'"'+(SF===k?' selected':'')+'>'+esc(D.stores[k].name)+' ('+n+')</option>'}).join('')+'</select></label>';
+   '<label class="fl" style="margin:10px 0 4px"><span>Sucursal</span><select id="isuc"><option value="">Todas las sucursales ('+LA.length+')</option>'+STORES.map(function(x){return x.id}).filter(function(k){return D.stores[k]}).map(function(k){var n=LA.filter(function(i){return i.storeId===k}).length;return '<option value="'+esc(k)+'"'+(SF===k?' selected':'')+'>'+esc(D.stores[k].name)+' ('+n+')</option>'}).join('')+'</select></label>';
   if(!L.length)h+='<p class="muted" style="margin:6px 0 0">'+(SF?'Esta sucursal todavía no tiene inventarios.':'Todavía no hay inventarios.')+'</p>';
   L.forEach(function(i){var s=D.stores[i.storeId]||{name:''},done=cntDone(i);
     h+='<div class="inv"><div><b>'+esc(i.name)+'</b> '+(i.status==='done'?'<span class="chip ok">Terminado</span>':'<span class="chip acc">En curso</span>')+'<div class="muted">'+esc(s.name)+' · '+esc(bodegaName(i))+' · '+dstr(i.created)+' · iniciado por '+(i.createdBy?esc(i.createdBy):'usuario sin registro')+'</div><div class="muted">'+fmt(done)+' de '+fmt(i.rows.length)+' productos contados</div></div><div class="seg"><button data-a="openinv" data-id="'+i.id+'" aria-pressed="true">Abrir</button><button data-a="delinv" data-id="'+i.id+'" aria-pressed="false">Borrar</button></div></div>';
